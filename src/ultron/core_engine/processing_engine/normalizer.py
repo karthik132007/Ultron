@@ -11,7 +11,7 @@ def normalize_job(job: dict) -> dict:
     job = job.copy()
 
     for field in ["title", "company", "location", "description"]:
-        job[field] = clean_text(job.get(field))
+        job[field] = clean_text(job.get(field,""))
 
     job["company"] = job["company"].lower()
 
