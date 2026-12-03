@@ -18,19 +18,3 @@ def process_jobs(jobs: list[dict]) -> list[dict]:
     print(f"Unique listings: {len(unique_jobs)}")
 
     return unique_jobs
-
-if __name__ == "__main__":
-    import json
-
-    with open("temp.txt", encoding="utf-8") as f:
-        jobs = json.load(f)
-
-    processed = process_jobs(jobs)
-
-    with open("processed.txt", "w", encoding="utf-8") as f:
-        json.dump(
-            processed,
-            f,
-            indent=2,
-            ensure_ascii=False
-        )

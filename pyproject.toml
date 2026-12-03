@@ -1,7 +1,7 @@
 [project]
 name = "ultron"
 version = "0.1.0"
-description = "Add your description here"
+description = "Ultorn is a self-hosted, agentic job fetching and applying system"
 readme = "README.md"
 authors = [
     { name = "Karthikeya", email = "kamalkarthikeyakumar@gmail.com" }

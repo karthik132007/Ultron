@@ -221,12 +221,3 @@ async def main():
     filtered = filter_jobs(jobs)
 
     return filtered
-
-
-if __name__ == "__main__":
-    jobs = asyncio.run(main())
-
-    with open("temp.txt", "w", encoding="utf-8") as f:
-        json.dump(jobs, f, indent=2, ensure_ascii=False)
-
-    print(f"Found {len(jobs)} relevant opportunities")
