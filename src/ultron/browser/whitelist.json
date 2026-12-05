@@ -1,0 +1,23 @@
+{
+  "allowed": [
+    "https://in.indeed.com/",
+    "https://www.indeed.com/",
+    "https://wellfound.com/",
+    "https://internshala.com/",
+    "https://www.linkedin.com/",
+    "https://www.naukri.com/",
+    "https://www.glassdoor.co.in/",
+    "https://www.glassdoor.com/",
+    "https://www.instahyre.com/",
+    "https://cutshort.io/",
+    "https://www.hirist.com/",
+    "https://www.foundit.in/",
+    "https://www.shine.com/",
+    "https://greenhouse.io/",
+    "https://jobs.lever.co/",
+    "https://jobs.ashbyhq.com/",
+    "https://apply.workable.com/",
+    "https://www.myworkdayjobs.com/",
+    "https://www.smartrecruiters.com/"
+  ]
+}

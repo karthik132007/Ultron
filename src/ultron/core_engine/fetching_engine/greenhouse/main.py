@@ -216,7 +216,7 @@ def filter_jobs(jobs):
 
     return filtered
 
-async def main():
+async def fetch_filtered():
     jobs = await fetch_all_jobs()
     filtered = filter_jobs(jobs)
 

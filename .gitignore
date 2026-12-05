@@ -3,3 +3,7 @@
 scratchpad.md
 .idea
 .vscode
+__pycache__
+*.pyc
+*.log
+*.logs

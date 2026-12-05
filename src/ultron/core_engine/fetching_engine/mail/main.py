@@ -1,7 +1,5 @@
 import os
-import asyncio
 import httpx
-import json
 
 from .auth import get_access_token
 from ultron.backend.models import Attachment
@@ -72,7 +70,7 @@ async def get_email_body(account_id,message_id,folder_id):
 
 
 
-async def send_mail_without_attachment(account_id:str,from_address:str,to_address,subject:str,content:str):
+async def send_mail(account_id:str,from_address:str,to_address,subject:str,content:str, attachment: Attachment | None = None):
     """send mail with subject, body without attachment"""
     headers = {
         "Authorization": f"Zoho-oauthtoken {await get_access_token()}",
@@ -84,7 +82,12 @@ async def send_mail_without_attachment(account_id:str,from_address:str,to_addres
         "subject": subject,
         "content": content
     }
-
+    if attachment:
+        new_attachments = [{
+            "attachmentPath": attachment.file_path,
+            "attachmentName": attachment.file_name
+        }]
+        params["attachments"] = new_attachments
     async with httpx.AsyncClient(timeout=30) as client:
         response = await client.post(
             f"{os.environ['ZOHO_MAIL_URL']}/api/accounts/{account_id}/messages",
@@ -98,9 +101,9 @@ async def send_mail_without_attachment(account_id:str,from_address:str,to_addres
             raise Exception(f"Failed to send email: {response.text}")
 
 
-async def send_mail_with_1_attachment(from_address:str,to_address,subject:str,content:str,attachment:Attachment):
-    """send mail with subject, body and 1 attachment"""
-    pass
+# async def send_mail_with_1_attachment(from_address:str,to_address,subject:str,content:str,attachment:Attachment):
+#     """send mail with subject, body and 1 attachment"""
+#     pass
 
 # No idea to implement this as of now, well see once its deployed and works fine
 async def send_mail_without_multiple_attachment(from_address:str,to_address,subject:str,content:str,attachments:list[Attachment]):
