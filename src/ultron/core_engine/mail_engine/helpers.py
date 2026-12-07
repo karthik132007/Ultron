@@ -1,3 +1,5 @@
+import os
+
 import httpx
 from ultron.backend.models import Attachment
 from .auth import get_access_token
@@ -25,16 +27,19 @@ async def upload_attachment(account_id:str,attachment:Attachment):
     token = await get_access_token()
     headers = {
         "Authorization":f"Zoho-oauthtoken {token}",
-        "Accept": "application/json"
+        "Accept": "application/json",
+        "Content-Type": "application/octet-stream"
     }
 
+    with open(file_path, "rb") as file:
+        content = file.read()
+
     async with httpx.AsyncClient() as client:
-        with open(file_path, "rb") as file:
-            response = await client.post(
-                f"https://mail.zoho.in/api/accounts/{account_id}/messages/attachments",
-                params=params,
-                headers=headers,
-                content=file
-            )
+        response = await client.post(
+            f"{os.environ['ZOHO_MAIL_URL']}/api/accounts/{account_id}/messages/attachments",
+            params=params,
+            headers=headers,
+            content=content
+        )
         response.raise_for_status()
-        return response.json()
+        return response.json()["data"]

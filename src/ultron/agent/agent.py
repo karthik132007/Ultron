@@ -1,0 +1,31 @@
+from langchain.agents import create_agent
+from .helpers import create_llm
+from .prompts import get_system_prompt
+from ultron.agent.tools.browser_tools import get_browser_tools
+from .tools.mail_tools import fetch_new_mails,send_mail_tool,get_email_body
+from ultron.agent.tools.listing_related import get_greenhouse_listings
+
+mail_tools = [fetch_new_mails,send_mail_tool,get_email_body]
+browser_tools = get_browser_tools()
+listing_tools = [get_greenhouse_listings]
+
+tools = listing_tools + mail_tools + browser_tools
+
+
+agent = create_agent(
+    name="Ultron",
+    model=create_llm("deepseek-flash"),
+    system_prompt=get_system_prompt(),
+    tools=tools,
+)
+
+
+def invoke_agent(prompt: str):
+    if not prompt:
+        raise ValueError("Prompt cannot be empty")
+    response = agent.invoke(
+        query=prompt
+    )
+    if not response:
+        raise ValueError("Error generating response")
+    return response

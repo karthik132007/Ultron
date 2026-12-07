@@ -13,10 +13,12 @@ dependencies = [
     "fastapi>=0.165.0",
     "httpx>=0.29.0",
     "langchain>=1.5.2",
+    "langchain-deepseek>=1.2.1",
     "langchain-openai>=1.8.5",
     "langchain-openrouter>=0.3.0",
     "playwright>=1.65.3",
     "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
 ]
 
 [project.scripts]
