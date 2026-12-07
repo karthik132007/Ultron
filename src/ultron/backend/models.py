@@ -18,3 +18,22 @@ class Attachment(BaseModel):
         if not self.file_name:
             self.file_name = Path(self.file_path).name
         return self
+
+class Job(BaseModel):
+    title: str
+    company: str
+    job_description: str
+    location: str
+    job_url: str
+    job_source: str
+    status: str
+    created_at: str # SQL format date
+    updated_at: str
+
+class Application(BaseModel):
+    job_id: int
+    status: str
+    resume_modified: bool
+    summary_of_resume_change: str
+    created_at: str
+    updated_at: str
