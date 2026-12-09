@@ -1,0 +1,60 @@
+{
+  "programming_languages": [
+    "Python",
+    "Go",
+    "C++",
+    "SQL"
+  ],
+  "backend_and_apis": [
+    "FastAPI",
+    "REST APIs",
+    "Celery",
+    "Redis",
+    "Apache Kafka",
+    "WebSockets",
+    "JWT Authentication"
+  ],
+  "ai_and_machine_learning": [
+    "Agentic AI",
+    "Multi-Agent Systems",
+    "LLM Prompt Engineering",
+    "Retrieval-Augmented Generation (RAG)",
+    "Embedding Models",
+    "LangChain",
+    "LangGraph",
+    "TensorFlow",
+    "TensorFlow/Keras",
+    "PyTorch",
+    "Scikit-learn",
+    "Recommender Systems",
+    "Knowledge Graphs",
+    "Sentence Transformers",
+    "OpenAI",
+    "Natural Language Toolkit (NLTK)",
+    "Optical Character Recognition (OCR)"
+  ],
+  "databases_and_data": [
+    "PostgreSQL",
+    "pgvector",
+    "MongoDB",
+    "ChromaDB",
+    "Neo4j"
+  ],
+  "cloud_devops_and_tools": [
+    "AWS",
+    "Amazon EC2",
+    "Amazon S3",
+    "Docker",
+    "Git",
+    "GitHub",
+    "Linux"
+  ],
+  "core_computer_science": [
+    "Data Structures and Algorithms",
+    "Object-Oriented Programming",
+    "Database Management Systems",
+    "Operating Systems",
+    "Computer Networks",
+    "Software Engineering"
+  ]
+}

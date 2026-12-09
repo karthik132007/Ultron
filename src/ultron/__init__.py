@@ -1,2 +1,4 @@
 def main() -> None:
-    print("Hello from ultron!")
+    from ultron.agent.main_loop import main as run_main_loop
+
+    run_main_loop()
