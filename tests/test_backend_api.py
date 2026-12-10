@@ -686,3 +686,127 @@ def test_fetching_engine_endpoints_run_without_agent_loop(client, monkeypatch):
     assert bad_source.status_code == 400
     assert loop_called == []
 
+
+def test_db_filtering_date_ranges_and_csv_export(client):
+    import csv
+    import io
+    from datetime import datetime
+    from ultron.db.models import ApplicationDB, JobDB
+
+    # Seed jobs with distinct timestamps, sources, locations, and statuses
+    with read.SessionLocal() as session:
+        j1 = JobDB(
+            title="Backend Engineer",
+            company="Stripe",
+            job_description="Build payments APIs",
+            location="Bengaluru, India",
+            job_url="https://example.test/jobs/1",
+            job_source="greenhouse",
+            status="discovered",
+            created_at=datetime(2026, 12, 1, 9, 0, 0),
+            updated_at=datetime(2026, 12, 2, 10, 0, 0),
+        )
+        j2 = JobDB(
+            title="ML Engineer",
+            company="OpenAI",
+            job_description="Train models",
+            location="Remote",
+            job_url="https://example.test/jobs/2",
+            job_source="ashby",
+            status="saved",
+            created_at=datetime(2026, 12, 5, 12, 0, 0),
+            updated_at=datetime(2026, 12, 6, 12, 0, 0),
+        )
+        j3 = JobDB(
+            title="Data Engineer",
+            company="CRED",
+            job_description="Data pipelines with Python",
+            location="Bengaluru, Karnataka",
+            job_url="https://example.test/jobs/3",
+            job_source="lever",
+            status="applied",
+            created_at=datetime(2026, 12, 10, 15, 30, 0),
+            updated_at=datetime(2026, 12, 10, 16, 0, 0),
+        )
+        session.add_all([j1, j2, j3])
+        session.flush()
+
+        a1 = ApplicationDB(
+            job_id=j1.id,
+            status="Applied",
+            resume_modified=True,
+            summary_of_resume_change="Added Stripe payments highlights",
+            created_at=datetime(2026, 12, 2, 11, 0, 0),
+            updated_at=datetime(2026, 12, 2, 11, 0, 0),
+        )
+        a2 = ApplicationDB(
+            job_id=j3.id,
+            status="Interview",
+            resume_modified=False,
+            summary_of_resume_change="",
+            created_at=datetime(2026, 12, 10, 17, 0, 0),
+            updated_at=datetime(2026, 12, 10, 17, 0, 0),
+        )
+        session.add_all([a1, a2])
+        session.commit()
+
+    # Date-range filtering on created_at
+    r = client.get("/db/jobs", params={"created_from": "2026-12-05", "created_to": "2026-12-10"})
+    assert r.status_code == 200
+    assert [row["company"] for row in r.json()] == ["OpenAI", "CRED"]
+
+    # Source + location + search + descending sort
+    r = client.get(
+        "/db/jobs",
+        params={
+            "job_source": "greenhouse,lever",
+            "location": "bengaluru",
+            "q": "Python",
+            "sort_by": "created_at",
+            "sort_order": "desc",
+        },
+    )
+    assert r.status_code == 200
+    assert [row["company"] for row in r.json()] == ["CRED"]
+
+    # Count endpoint reflects active filters
+    cnt = client.get("/db/jobs/count", params={"created_from": "2026-12-05"})
+    assert cnt.status_code == 200
+    assert cnt.json() == {"count": 2}
+
+    # Invalid date returns 400
+    bad_date = client.get("/db/jobs", params={"created_from": "not-a-date"})
+    assert bad_date.status_code == 400
+
+    # Jobs CSV export
+    csv_resp = client.get(
+        "/db/jobs/export",
+        params={"created_from": "2026-12-05", "sort_by": "id", "sort_order": "desc"},
+    )
+    assert csv_resp.status_code == 200
+    assert "text/csv" in csv_resp.headers["content-type"]
+    assert "ultron_jobs.csv" in csv_resp.headers["content-disposition"]
+    rows = list(csv.DictReader(io.StringIO(csv_resp.text)))
+    assert [row["company"] for row in rows] == ["CRED", "OpenAI"]
+
+    # Applications filtering (date range + search on linked job company + resume_modified + count + CSV export)
+    apps = client.get(
+        "/db/applications",
+        params={"q": "Stripe", "resume_modified": "true", "created_from": "2026-12-01", "created_to": "2026-12-03"},
+    )
+    assert apps.status_code == 200
+    assert len(apps.json()) == 1
+    assert apps.json()[0]["status"] == "Applied"
+
+    app_cnt = client.get("/db/applications/count", params={"created_from": "2026-12-09"})
+    assert app_cnt.status_code == 200
+    assert app_cnt.json() == {"count": 1}
+
+    app_csv = client.get("/db/applications/export", params={"status": "Interview"})
+    assert app_csv.status_code == 200
+    assert "ultron_applications.csv" in app_csv.headers["content-disposition"]
+    app_rows = list(csv.DictReader(io.StringIO(app_csv.text)))
+    assert len(app_rows) == 1
+    assert app_rows[0]["status"] == "Interview"
+
+

@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query
+import csv
+import io
+from typing import Literal
+
+from fastapi import APIRouter, HTTPException, Query, Response
 from sqlalchemy.exc import IntegrityError
 
 from ultron.backend.models import Job
@@ -16,6 +20,19 @@ from .serializers import serialize
 
 router = APIRouter(prefix="/jobs", tags=["database/jobs"])
 
+_JOB_CSV_COLUMNS = [
+    "id",
+    "title",
+    "company",
+    "location",
+    "job_source",
+    "status",
+    "job_url",
+    "job_description",
+    "created_at",
+    "updated_at",
+]
+
 
 def _require_job(job_id: int) -> dict:
     job = db_read.get_job_by_id(job_id)
@@ -28,14 +45,118 @@ def _require_job(job_id: int) -> dict:
 def list_jobs(
     status: str | None = None,
     company: str | None = None,
+    job_source: str | None = None,
+    location: str | None = None,
+    q: str | None = Query(default=None, description="Search title, company, location, source, URL, or description."),
+    created_from: str | None = Query(default=None, description="Filter created_at >= ISO date or datetime."),
+    created_to: str | None = Query(default=None, description="Filter created_at <= ISO date or datetime."),
+    updated_from: str | None = Query(default=None, description="Filter updated_at >= ISO date or datetime."),
+    updated_to: str | None = Query(default=None, description="Filter updated_at <= ISO date or datetime."),
+    sort_by: Literal["id", "title", "company", "location", "job_source", "status", "created_at", "updated_at"] = "id",
+    sort_order: Literal["asc", "desc"] = "asc",
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
 ) -> list[dict]:
-    """List jobs with optional status/company filters."""
-    return serialize(
-        db_read.get_jobs(
-            status=status, company=company, limit=limit, offset=offset
+    """List jobs with optional status, company, source, location, search, date-range, and sort options."""
+    try:
+        rows = db_read.get_jobs(
+            status=status,
+            company=company,
+            job_source=job_source,
+            location=location,
+            search=q,
+            created_from=created_from,
+            created_to=created_to,
+            updated_from=updated_from,
+            updated_to=updated_to,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            limit=limit,
+            offset=offset,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return serialize(rows)
+
+
+@router.get("/count")
+def count_filtered_jobs(
+    status: str | None = None,
+    company: str | None = None,
+    job_source: str | None = None,
+    location: str | None = None,
+    q: str | None = None,
+    created_from: str | None = None,
+    created_to: str | None = None,
+    updated_from: str | None = None,
+    updated_to: str | None = None,
+) -> dict[str, int]:
+    """Return total count of jobs matching the given filters."""
+    try:
+        total = db_read.count_jobs(
+            status=status,
+            company=company,
+            job_source=job_source,
+            location=location,
+            search=q,
+            created_from=created_from,
+            created_to=created_to,
+            updated_from=updated_from,
+            updated_to=updated_to,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"count": total}
+
+
+@router.get("/export")
+def export_jobs_csv(
+    status: str | None = None,
+    company: str | None = None,
+    job_source: str | None = None,
+    location: str | None = None,
+    q: str | None = None,
+    created_from: str | None = None,
+    created_to: str | None = None,
+    updated_from: str | None = None,
+    updated_to: str | None = None,
+    sort_by: Literal["id", "title", "company", "location", "job_source", "status", "created_at", "updated_at"] = "id",
+    sort_order: Literal["asc", "desc"] = "asc",
+    limit: int = Query(default=10000, ge=1, le=50000),
+    offset: int = Query(default=0, ge=0),
+) -> Response:
+    """Export filtered jobs as downloadable CSV."""
+    try:
+        rows = serialize(
+            db_read.get_jobs(
+                status=status,
+                company=company,
+                job_source=job_source,
+                location=location,
+                search=q,
+                created_from=created_from,
+                created_to=created_to,
+                updated_from=updated_from,
+                updated_to=updated_to,
+                sort_by=sort_by,
+                sort_order=sort_order,
+                limit=limit,
+                offset=offset,
+            )
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(_JOB_CSV_COLUMNS)
+    for row in rows:
+        writer.writerow([row.get(col, "") if row.get(col) is not None else "" for col in _JOB_CSV_COLUMNS])
+
+    return Response(
+        content=buffer.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="ultron_jobs.csv"'},
     )
 
 
