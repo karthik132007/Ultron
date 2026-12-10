@@ -29,7 +29,6 @@ from playwright.async_api import (
     TimeoutError as PlaywrightTimeoutError,
 )
 
-from .challenges import detect_bot_challenge
 from .errors import (
     BrowserActionError,
     ElementNotFoundError,
@@ -110,7 +109,7 @@ class BrowserActions:
         mapped = self._refs.get(ref)
         if mapped is not None:
             frame, local_ref = mapped
-            if not frame.is_detached():
+            if frame in page.frames and not frame.is_detached():
                 locator = frame.locator(f'[data-ultron-ref="{local_ref}"]')
                 if await locator.count() > 0:
                     return locator
@@ -221,6 +220,7 @@ class BrowserActions:
         *,
         wait_until: str = "domcontentloaded",
         timeout: int | None = None,
+        new_tab: bool = False,
     ) -> dict[str, Any]:
         """Go to *url* (the whitelist is enforced here)."""
         url = self._normalize_url(url)
@@ -228,7 +228,7 @@ class BrowserActions:
         if wait_until not in _WAIT_UNTIL:
             raise ValueError(f"wait_until must be one of {sorted(_WAIT_UNTIL)}")
 
-        page = await self._page()
+        page = await self.manager.new_page() if new_tab else await self._page()
         async with self._translate(f"Navigation to {url}"):
             response = await page.goto(
                 url,
@@ -246,25 +246,7 @@ class BrowserActions:
             result["warning"] = (
                 "Page redirected outside the whitelist; inspect it before continuing."
             )
-        return await self._include_bot_challenge(page, result)
-
-    @staticmethod
-    async def _include_bot_challenge(page: Page, result: dict[str, Any]) -> dict[str, Any]:
-        try:
-            title = await page.title()
-            html_snippet = (await page.content())[:120_000]
-            frame_urls = [frame.url for frame in page.frames]
-        except PlaywrightError:
-            return result
-        challenge = detect_bot_challenge(
-            title=title,
-            url=page.url,
-            html_snippet=html_snippet,
-            frame_urls=frame_urls,
-        )
-        if challenge:
-            result["bot_challenge"] = {"detected": True, **challenge}
-        return result
+        return {**result, **await self.manager.page_challenge(page)}
 
     async def go_back(
         self, *, wait_until: str = "domcontentloaded", timeout: int | None = None
@@ -407,7 +389,7 @@ class BrowserActions:
         if tabs_after != tabs_before:
             result["tab_opened"] = tabs_after > tabs_before
             result["tabs"] = await self.manager.list_tabs()
-        return await self._include_bot_challenge(page, result)
+        return {**result, **await self.manager.page_challenge(page)}
 
     async def fill(
         self,
@@ -873,7 +855,9 @@ class BrowserActions:
             return {"tabs": tabs}
         raise ValueError("action must be list/new/switch/close")
 
-    async def fill_form(self, fields: list[dict[str, Any]]) -> dict[str, Any]:
+    async def fill_form(
+        self, fields: list[dict[str, Any]], *, manual: bool = False
+    ) -> dict[str, Any]:
         """Fill several fields in one call.
 
         Each field is a dict with ``value`` plus one of ``ref``, ``selector``
@@ -884,6 +868,10 @@ class BrowserActions:
         """
         results: list[dict[str, Any]] = []
         for field in fields:
+            if not manual:
+                intervention = await self.manager.page_challenge(await self._page())
+                if intervention:
+                    return {"ok": False, "results": results, **intervention}
             if "value" not in field:
                 results.append({"field": field, "ok": False, "error": "missing value"})
                 continue

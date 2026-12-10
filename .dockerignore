@@ -2,6 +2,9 @@
 .env.*
 !.env.example
 .git
+.agents
+.aws
+.codex
 .venv
 __pycache__
 *.py[cod]

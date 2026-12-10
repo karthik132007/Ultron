@@ -2,6 +2,9 @@
 set -eu
 
 cd /app
+if [ -x /opt/chrome-for-testing/chrome ]; then
+    export ULTRON_BROWSER_DEFAULT_EXECUTABLE="${ULTRON_BROWSER_DEFAULT_EXECUTABLE:-/opt/chrome-for-testing/chrome}"
+fi
 python scripts/init.py
 
 if [ "$#" -eq 0 ]; then

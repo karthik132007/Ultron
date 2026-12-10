@@ -29,6 +29,10 @@ then inspect `/browser/screenshot` (or `/browser/stream`) and drive the same tab
 with `/browser/click`, `/browser/fill`, `/browser/type`, `/browser/press`,
 `/browser/navigate`, `/browser/eval`, or any tool through
 `/browser/actions/{tool_name}`.
+The dashboard can read `/browser/status` for verification or sign-in
+interventions. Viewport JPEG clients with matching quality settings share a CDP
+screencast on `/browser/live`. See the [browser architecture and authentication
+guide](src/ultron/browser/README.md).
 
 ## Docker
 
@@ -43,7 +47,10 @@ curl http://127.0.0.1:8000/health
 Docker Compose passes variables from `.env` when that file exists, and the
 named `ultron-data` volume preserves the database, preferences, browser profile,
 downloads, and resume files across container runs. The image includes Python
-3.13, Playwright Chromium, and attempts to include Tectonic; if the Tectonic
+3.13, Playwright, and full Chrome for Testing. Chrome runs with modern headless
+mode and no published debugging port. Set `CHROME_FOR_TESTING_VERSION` to pin a
+build, or `CHROME_PROVIDER=playwright` to build with full Playwright Chromium.
+The image also attempts to include Tectonic. If the Tectonic
 download is unavailable during the image build, initialization can install it
 into the persistent data volume later. The API does not start the agent unless
 you call `POST /agent/run`; set `ULTRON_AUTOSTART_AGENT=1` in `.env` to start it

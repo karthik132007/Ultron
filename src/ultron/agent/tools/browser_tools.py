@@ -94,8 +94,5 @@ BROWSER_TOOLS = get_browser_tools()
 
 async def close_browser() -> None:
     """Close the shared browser toolbox if it has been created."""
-    global _browser_toolbox
     if _browser_toolbox is not None:
-        toolbox = _browser_toolbox
-        _browser_toolbox = None
-        await toolbox.close()
+        await _browser_toolbox.close()

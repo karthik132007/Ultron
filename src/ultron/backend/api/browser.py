@@ -7,47 +7,32 @@ human can take over the exact tab and session after stopping the agent.
 from __future__ import annotations
 
 import asyncio
-import base64
 import json
 import time
 from typing import Any, Literal
 from urllib.parse import quote
 
+from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, StreamingResponse
 
 from ultron.agent.tools import browser_tools
-from ultron.browser.tools import get_tool_specs
+from ultron.browser.challenges import is_google_sign_in
+from ultron.browser.tools import get_tool_specs, is_read_only
 
 from ..agent_controller import agent_controller
 from .schemas import BrowserActionRequest, BrowserInputRequest
 
 router = APIRouter(prefix="/browser", tags=["browser"])
 
-_READ_ONLY_TOOLS = {
-    "browser_status",
-    "browser_snapshot",
-    "browser_find",
-    "browser_extract_text",
-    "browser_links",
-    "browser_html",
-    "browser_screenshot",
-    "browser_downloads",
-}
 _TOOL_NAMES = {spec["name"] for spec in get_tool_specs()}
-
-
-def _is_read_only(name: str, arguments: dict[str, Any]) -> bool:
-    if name == "browser_tabs":
-        return (arguments.get("action") or "list") == "list"
-    return name in _READ_ONLY_TOOLS
 
 
 def _ensure_can_control(
     name: str, force: bool, arguments: dict[str, Any] | None = None
 ) -> None:
     """Prevent human actions from racing with an active agent."""
-    if agent_controller.running and not force and not _is_read_only(name, arguments or {}):
+    if agent_controller.running and not force and not is_read_only(name, arguments or {}):
         raise HTTPException(
             status_code=409,
             detail=(
@@ -66,7 +51,7 @@ async def _call(
     if name not in _TOOL_NAMES:
         raise HTTPException(status_code=404, detail=f"Unknown browser tool: {name}")
     _ensure_can_control(name, force, arguments)
-    result = await browser_tools.get_browser_toolbox().call(name, arguments or {})
+    result = await browser_tools.get_browser_toolbox().call(name, arguments or {}, manual=True)
     if not result.get("ok", False):
         raise HTTPException(status_code=400, detail=result)
     return result
@@ -152,9 +137,8 @@ async def restart_browser(force: bool = False) -> dict:
             status_code=409,
             detail="The agent is running. Stop it first or pass force=true.",
         )
-    await browser_tools.close_browser()
     manager = browser_tools.get_browser_toolbox().manager
-    await manager.start()
+    await manager.restart()
     return await manager.status()
 
 
@@ -232,10 +216,16 @@ async def stream(
 
     async def frames():
         manager = browser_tools.get_browser_toolbox().manager
+        try:
+            await manager.current_page()
+        except Exception:
+            return
         while True:
             started = time.monotonic()
             try:
-                page = await manager.current_page()
+                page = manager.active_page
+                if page is None:
+                    return
                 image = await _capture_frame(
                     page, full_page=full_page, fmt=format, quality=quality
                 )
@@ -262,6 +252,10 @@ async def stream(
 
 async def _dispatch_input(page: Any, payload: BrowserInputRequest) -> dict[str, Any]:
     """Forward real mouse/keyboard hardware events to the active Playwright page."""
+    if is_google_sign_in(getattr(page, "url", "")):
+        raise HTTPException(
+            status_code=409, detail="Authorize Google API access in your system browser."
+        )
     action = payload.action
     if action == "move":
         if payload.x is None or payload.y is None:
@@ -342,158 +336,74 @@ async def live_view(
     quality: int = 60,
     force: bool = False,
 ) -> None:
-    """Push live browser frames over WebSocket using CDP screencast when possible."""
+    """Send binary live frames and receive operator input independently."""
     await websocket.accept()
+    manager = browser_tools.get_browser_toolbox().manager
     clamped_fps = _clamp_fps(fps)
     interval = 1.0 / clamped_fps
     clamped_quality = _clamp_quality(quality)
 
-    cdp_session: Any = None
-    cdp_page: Any = None
-    latest_frame: bytes | None = None
-    frame_event = asyncio.Event()
+    async def send_frame(image: bytes) -> None:
+        await asyncio.wait_for(websocket.send_bytes(image), timeout=10)
 
-    async def _stop_cdp() -> None:
-        nonlocal cdp_session, cdp_page
-        if cdp_session is not None:
-            try:
-                await cdp_session.send("Page.stopScreencast")
-            except Exception:  # noqa: BLE001
-                pass
-            try:
-                await cdp_session.detach()
-            except Exception:  # noqa: BLE001
-                pass
-        cdp_session = None
-        cdp_page = None
-
-    async def _start_cdp_for(page: Any) -> bool:
-        nonlocal cdp_session, cdp_page
-        await _stop_cdp()
-        if full_page or format != "jpeg":
-            return False
-        context = getattr(page, "context", None)
-        if context is None or not hasattr(context, "new_cdp_session"):
-            return False
-        try:
-            session = await context.new_cdp_session(page)
-        except Exception:  # noqa: BLE001
-            return False
-
-        async def _ack(sid: int) -> None:
-            try:
-                await session.send("Page.screencastFrameAck", {"sessionId": sid})
-            except Exception:  # noqa: BLE001 - session may already be detached
-                pass
-
-        def _on_frame(event: dict[str, Any]) -> None:
-            nonlocal latest_frame
-            data = event.get("data")
-            session_id = event.get("sessionId")
-            if data:
-                latest_frame = base64.b64decode(data)
-                frame_event.set()
-            if session_id is not None:
-                asyncio.create_task(_ack(session_id))
-
-        session.on("Page.screencastFrame", _on_frame)
-        try:
-            await session.send(
-                "Page.startScreencast",
-                {
-                    "format": "jpeg",
-                    "quality": clamped_quality,
-                    "everyNthFrame": 1,
-                },
-            )
-            cdp_session = session
-            cdp_page = page
-            return True
-        except Exception:  # noqa: BLE001
-            try:
-                await session.detach()
-            except Exception:  # noqa: BLE001
-                pass
-            return False
-
-    disconnect_event = asyncio.Event()
-
-    async def _watch_disconnect() -> None:
-        try:
-            while True:
-                msg = await websocket.receive()
-                if msg.get("type") == "websocket.disconnect":
-                    break
-                text_data = msg.get("text")
-                if text_data:
-                    try:
-                        if agent_controller.running and not force:
-                            continue
-                        req = BrowserInputRequest.model_validate(json.loads(text_data))
-                        page = await browser_tools.get_browser_toolbox().manager.current_page()
-                        await _dispatch_input(page, req)
-                    except Exception:  # noqa: BLE001
-                        pass
-        except Exception:  # noqa: BLE001
-            pass
-        finally:
-            disconnect_event.set()
-            frame_event.set()
-
-    watcher_task = asyncio.create_task(_watch_disconnect())
-
-    try:
-        while not disconnect_event.is_set():
-            manager = browser_tools.get_browser_toolbox().manager
-            page = await manager.current_page()
-
-            if not full_page and format == "jpeg":
-                if page is not cdp_page or cdp_session is None:
-                    started_cdp = await _start_cdp_for(page)
-                    if started_cdp:
-                        # Send one initial snapshot immediately in case page is static.
-                        initial = await _capture_frame(
-                            page, full_page=False, fmt="jpeg", quality=clamped_quality
-                        )
-                        await websocket.send_bytes(initial)
-                if cdp_session is not None:
-                    try:
-                        await asyncio.wait_for(frame_event.wait(), timeout=0.5)
-                    except asyncio.TimeoutError:
-                        continue
-                    if disconnect_event.is_set():
-                        break
-                    frame_event.clear()
-                    payload = latest_frame
-                    latest_frame = None
-                    if payload is not None:
-                        await websocket.send_bytes(payload)
+    async def send_frames() -> None:
+        await manager.current_page()
+        if not full_page and format == "jpeg":
+            async with manager.screencast.subscribe(clamped_fps, clamped_quality) as frames:
+                if frames is not None:
+                    while True:
+                        await send_frame(await frames.get())
                         await asyncio.sleep(interval)
+
+        # Preserve full-page, PNG and conflicting JPEG quality requests.
+        while True:
+            started = time.monotonic()
+            if page := manager.active_page:
+                try:
+                    image = await _capture_frame(
+                        page, full_page=full_page, fmt=format, quality=clamped_quality
+                    )
+                except Exception:
+                    if page is manager.active_page:
+                        raise
+                else:
+                    if page is manager.active_page:
+                        await send_frame(image)
+            await asyncio.sleep(max(0.03, interval - (time.monotonic() - started)))
+
+    async def receive_input() -> None:
+        while True:
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            if text := message.get("text"):
+                try:
+                    _ensure_can_control("browser_input", force)
+                    request = BrowserInputRequest.model_validate(json.loads(text))
+                    page = await manager.current_page()
+                    _ensure_can_control("browser_input", force)
+                    await _dispatch_input(page, request)
+                except Exception:
+                    # The existing binary-only protocol has no input reply channel.
                     continue
 
-            started = time.monotonic()
-            image = await _capture_frame(
-                page, full_page=full_page, fmt=format, quality=clamped_quality
-            )
-            await websocket.send_bytes(image)
-            elapsed = time.monotonic() - started
-            await asyncio.sleep(max(0.03, interval - elapsed))
+    tasks = {asyncio.create_task(send_frames()), asyncio.create_task(receive_input())}
+    try:
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
     except WebSocketDisconnect:
-        return
-    except asyncio.CancelledError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - report browser failures to client
+        pass
+    except Exception:
         try:
-            await websocket.close(code=1011, reason=str(exc)[:120])
-        except Exception:  # noqa: BLE001 - socket may already be gone
+            await websocket.close(code=1011, reason="Browser live view unavailable")
+        except (RuntimeError, WebSocketDisconnect):
             pass
     finally:
-        watcher_task.cancel()
-        try:
-            await watcher_task
-        except BaseException:
-            pass
-        await _stop_cdp()
+        with CancelScope(shield=True):
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
 
 
 @router.post("/action")

@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .challenges import is_google_sign_in
 from .config import BrowserConfig
 from .manager import BrowserManager
 
@@ -50,6 +53,9 @@ async def run(args: argparse.Namespace) -> None:
             urls = ["about:blank"]
 
         for index, url in enumerate(urls):
+            if is_google_sign_in(url):
+                print("Authorize Google API access with OAuth 2.0 in your system browser.")
+                continue
             try:
                 if index == 0:
                     page = await manager.current_page()
@@ -61,7 +67,7 @@ async def run(args: argparse.Namespace) -> None:
 
         print("\n" + "=" * 68)
         print("Log in to the sites in the browser window.")
-        print("Cookies and passwords are saved in:")
+        print("The browser saves your site sessions in:")
         print(f"  {config.user_data_dir}")
         print("When you are done, come back here and press Enter.")
         print("=" * 68 + "\n")
@@ -74,7 +80,17 @@ async def run(args: argparse.Namespace) -> None:
         if args.storage_state:
             path = Path(args.storage_state).expanduser()
             path.parent.mkdir(parents=True, exist_ok=True)
-            await manager.context.storage_state(path=str(path))
+            state = await manager.context.storage_state()
+            output = tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=path.parent, delete=False
+            )
+            temporary = Path(output.name)
+            try:
+                with output:
+                    json.dump(state, output)
+                temporary.replace(path)
+            finally:
+                temporary.unlink(missing_ok=True)
             print(f"Storage state exported to {path}")
 
         status = await manager.status()

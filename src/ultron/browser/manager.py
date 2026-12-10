@@ -13,31 +13,26 @@ import logging
 import time
 from pathlib import Path
 from typing import Any, Self
+from urllib.parse import urldefrag
+from weakref import WeakKeyDictionary
 
 from playwright.async_api import (
     BrowserContext,
     Download,
+    Error as PlaywrightError,
     Page,
     Playwright,
+    Response,
     async_playwright,
 )
 
+from .challenges import inspect_page_challenge
 from .config import BrowserConfig
 from .errors import BrowserLaunchError, BrowserNotStartedError
+from .screencast import Screencast
 from .security import DomainWhitelist
 
 logger = logging.getLogger(__name__)
-
-_STEALTH_INIT_SCRIPT = """
-(() => {
-  Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
-  if (!navigator.languages || navigator.languages.length === 0) {
-    Object.defineProperty(navigator, 'languages', {
-      get: () => ['en-IN', 'en-US', 'en'],
-    });
-  }
-})();
-"""
 
 
 class BrowserManager:
@@ -59,6 +54,10 @@ class BrowserManager:
         self._playwright: Playwright | None = None
         self._context: BrowserContext | None = None
         self._active_page: Page | None = None
+        self._lifecycle = asyncio.Lock()
+        self.screencast = Screencast(lambda: self.active_page)
+        self._navigation_status: WeakKeyDictionary[Page, tuple[str, int]] = WeakKeyDictionary()
+        self._challenges: WeakKeyDictionary[Page, dict[str, Any]] = WeakKeyDictionary()
         self.last_download: str | None = None
 
     # ------------------------------------------------------------------
@@ -81,18 +80,17 @@ class BrowserManager:
         return self._playwright
 
     async def start(self) -> Self:
-        """Launch the persistent browser context (idempotent)."""
+        """Launch the persistent browser context once for concurrent callers."""
+        async with self._lifecycle:
+            await self._start_locked()
+        return self
+
+    async def _start_locked(self) -> None:
         if self._context is not None:
-            return self
-
-        self.config.ensure_dirs()
-        self._playwright = await async_playwright().start()
-
-        launch_args = list(self.config.args)
-        ignore_default_args: bool | list[str] = False
-        if self.config.stealth:
-            launch_args.append("--disable-blink-features=AutomationControlled")
-            ignore_default_args = ["--enable-automation"]
+            return
+        if self._playwright is not None:
+            # A disconnected context can leave a Playwright driver to reap.
+            await self._stop_locked()
 
         kwargs: dict[str, Any] = {
             "headless": self.config.headless,
@@ -106,26 +104,39 @@ class BrowserManager:
             "accept_downloads": self.config.accept_downloads,
             "downloads_path": str(self.config.downloads_dir),
             "ignore_https_errors": self.config.ignore_https_errors,
-            "args": launch_args,
+            "args": list(self.config.args),
         }
-        if ignore_default_args:
-            kwargs["ignore_default_args"] = ignore_default_args
+        if self.config.headless:
+            kwargs["args"].append("--headless=new")
         if self.config.user_agent:
             kwargs["user_agent"] = self.config.user_agent
-        if self.config.channel:
-            kwargs["channel"] = self.config.channel
         if self.config.executable_path:
             kwargs["executable_path"] = self.config.executable_path
+        else:
+            kwargs["channel"] = self.config.channel or "chromium"
         if self.config.chromium_sandbox is not None:
             kwargs["chromium_sandbox"] = self.config.chromium_sandbox
 
         try:
+            self.config.ensure_dirs()
+            self._playwright = await async_playwright().start()
             context = await self._playwright.chromium.launch_persistent_context(
                 str(self.config.user_data_dir), **kwargs
             )
+            self._context = context
+            context.on("close", self._on_context_close)
+            context.set_default_timeout(self.config.default_timeout_ms)
+            context.set_default_navigation_timeout(self.config.navigation_timeout_ms)
+            context.on("page", self._on_new_page)
+            for page in context.pages:
+                self._attach_page_handlers(page)
+            if context.pages:
+                self.set_active_page(context.pages[-1])
+        except asyncio.CancelledError:
+            await self._stop_locked()
+            raise
         except Exception as exc:
-            await self._playwright.stop()
-            self._playwright = None
+            await self._stop_locked()
             raise BrowserLaunchError(
                 "Could not launch Chromium. Is a browser already using the "
                 f"profile {self.config.user_data_dir}? "
@@ -133,43 +144,34 @@ class BrowserManager:
                 f"missing. Original error: {exc}"
             ) from exc
 
-        context.set_default_timeout(self.config.default_timeout_ms)
-        context.set_default_navigation_timeout(self.config.navigation_timeout_ms)
-        context.on("page", self._on_new_page)
-
-        if self.config.stealth:
-            await context.add_init_script(_STEALTH_INIT_SCRIPT)
-
-        self._context = context
-        for page in context.pages:
-            self._attach_page_handlers(page)
-        if context.pages:
-            self._active_page = context.pages[-1]
-
         logger.info(
             "Browser started (headless=%s, profile=%s)",
             self.config.headless,
             self.config.user_data_dir,
         )
-        return self
 
     async def stop(self) -> None:
         """Close the context and stop Playwright."""
+        async with self._lifecycle:
+            await self._stop_locked()
+
+    async def _stop_locked(self) -> None:
         context, playwright = self._context, self._playwright
         self._context = None
         self._playwright = None
-        self._active_page = None
+        self.set_active_page(None)
 
-        if context is not None:
-            try:
+        try:
+            if context is not None:
                 await context.close()
-            except Exception as exc:  # noqa: BLE001 - best effort cleanup
-                logger.warning("Error while closing browser context: %s", exc)
-        if playwright is not None:
-            try:
-                await playwright.stop()
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("Error while stopping Playwright: %s", exc)
+        except Exception as exc:  # noqa: BLE001 - best effort cleanup
+            logger.warning("Error while closing browser context: %s", exc)
+        finally:
+            if playwright is not None:
+                try:
+                    await playwright.stop()
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("Error while stopping Playwright: %s", exc)
 
     async def __aenter__(self) -> Self:
         return await self.start()
@@ -178,8 +180,9 @@ class BrowserManager:
         await self.stop()
 
     async def restart(self) -> None:
-        await self.stop()
-        await self.start()
+        async with self._lifecycle:
+            await self._stop_locked()
+            await self._start_locked()
 
     # ------------------------------------------------------------------
     # pages / tabs
@@ -199,31 +202,25 @@ class BrowserManager:
 
     async def current_page(self) -> Page:
         """Return the active page, creating one when necessary."""
-        if self._context is None:
-            await self.start()
-
-        page = self.active_page
-        if page is not None:
+        async with self._lifecycle:
+            await self._start_locked()
+            page = self.active_page
+            if page is None:
+                pages = self.pages
+                page = pages[-1] if pages else await self.context.new_page()
+                self.set_active_page(page)
             return page
-
-        pages = self.pages
-        if pages:
-            self._active_page = pages[-1]
-            return self._active_page
-
-        return await self.new_page()
 
     async def new_page(self, url: str | None = None, *, activate: bool = True) -> Page:
         """Open a new tab, optionally navigating to *url*."""
-        if self._context is None:
-            await self.start()
         if url:
             self.whitelist.ensure(url)
 
-        page = await self.context.new_page()
-        self._attach_page_handlers(page)
-        if activate:
-            self._active_page = page
+        async with self._lifecycle:
+            await self._start_locked()
+            page = await self.context.new_page()
+            if activate:
+                self.set_active_page(page)
         if url:
             await page.goto(
                 url,
@@ -259,7 +256,7 @@ class BrowserManager:
                 f"Tab index {index} out of range (0..{max(len(pages) - 1, 0)})"
             )
         page = pages[index]
-        self._active_page = page
+        self.set_active_page(page)
         try:
             await page.bring_to_front()
         except Exception as exc:  # noqa: BLE001 - not fatal
@@ -283,12 +280,24 @@ class BrowserManager:
             )
         page = pages[index]
         await page.close()
-        if page is self._active_page:
-            self._active_page = None
         return await self.list_tabs()
 
-    def set_active_page(self, page: Page) -> None:
-        self._active_page = page
+    def set_active_page(self, page: Page | None) -> None:
+        if page is not self._active_page:
+            self._active_page = page
+            self.screencast.page_changed()
+
+    async def page_challenge(self, page: Page) -> dict[str, Any]:
+        """Return the current intervention status, retaining it during transitions."""
+        status = self._navigation_status.get(page)
+        http_status = status[1] if status and status[0] == urldefrag(page.url).url else None
+        result = await inspect_page_challenge(page, http_status=http_status)
+        if result is not None:
+            self._challenges[page] = result
+        return self._challenges.get(page, {})
+
+    def intervention_pages(self) -> list[Page]:
+        return [page for page in self.pages if self._challenges.get(page)]
 
     async def status(self) -> dict[str, Any]:
         """Small status payload for tools and diagnostics."""
@@ -301,6 +310,12 @@ class BrowserManager:
                 title = await page.title()
             except Exception:  # noqa: BLE001
                 title = ""
+        intervention = await self.page_challenge(page) if page is not None else {}
+        inactive = [
+            {"index": index, "url": tab.url, **self._challenges[tab]}
+            for index, tab in enumerate(self.pages)
+            if tab is not page and self._challenges.get(tab)
+        ]
         return {
             "running": self.is_running,
             "headless": self.config.headless,
@@ -311,6 +326,8 @@ class BrowserManager:
             "last_download": self.last_download,
             "whitelist_enforced": self.whitelist.enforce,
             "allowed_domains": sorted(self.whitelist.hosts),
+            **intervention,
+            **({"intervention_tabs": inactive} if inactive else {}),
         }
 
     def allow_domain(self, url_or_host: str) -> None:
@@ -323,16 +340,33 @@ class BrowserManager:
     def _on_new_page(self, page: Page) -> None:
         self._attach_page_handlers(page)
         if self._active_page is None or self._active_page.is_closed():
-            self._active_page = page
+            self.set_active_page(page)
+
+    def _on_context_close(self, context: BrowserContext) -> None:
+        if context is self._context:
+            self._context = None
+            self.set_active_page(None)
 
     def _attach_page_handlers(self, page: Page) -> None:
         page.on("download", self._on_download)
         page.on("dialog", self._on_dialog)
         page.on("close", self._on_page_close)
+        page.on("response", lambda response: self._on_response(page, response))
 
     def _on_page_close(self, page: Page) -> None:
         if page is self._active_page:
-            self._active_page = None
+            self.set_active_page(next((tab for tab in reversed(self.pages) if tab is not page), None))
+
+    def _on_response(self, page: Page, response: Response) -> None:
+        request = response.request
+        if not request.is_navigation_request():
+            return
+        try:
+            if request.frame is page.main_frame:
+                self._navigation_status[page] = (urldefrag(response.url).url, response.status)
+        except PlaywrightError:
+            # Chrome can issue a navigation request before its frame is attached.
+            pass
 
     def _on_dialog(self, dialog: Any) -> None:
         if not self.config.accept_dialogs:

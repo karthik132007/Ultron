@@ -3,6 +3,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        CHROME_PROVIDER: ${CHROME_PROVIDER:-chrome-for-testing}
+        CHROME_FOR_TESTING_VERSION: ${CHROME_FOR_TESTING_VERSION:-}
     env_file:
       - path: .env
         required: false
@@ -16,6 +19,7 @@ services:
       - ultron-data:/root/.ultron
     shm_size: 1gb
     init: true
+    stop_grace_period: 30s
     command: ["api"]
 
 volumes:

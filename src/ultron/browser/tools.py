@@ -7,15 +7,32 @@ is required here.
 
 from __future__ import annotations
 
+import asyncio
 import copy
 import logging
+from contextlib import nullcontext
 from typing import Any
 
 from .actions import BrowserActions
+from .challenges import is_google_sign_in, same_site
 from .errors import BrowserError
 from .manager import BrowserManager
 
 logger = logging.getLogger(__name__)
+
+_READ_ONLY_TOOLS = {
+    "status", "snapshot", "find", "extract_text", "links", "html",
+    "screenshot", "downloads",
+}
+_NAVIGATION_TOOLS = {"open", "back", "forward", "reload", "tabs"}
+
+
+def is_read_only(name: str, arguments: dict[str, Any]) -> bool:
+    name = name.removeprefix("browser_")
+    if name == "tabs":
+        return str(arguments.get("action") or "list").lower() == "list"
+    return name in _READ_ONLY_TOOLS
+
 
 _TARGET_PROPERTIES: dict[str, Any] = {
     "ref": {
@@ -434,6 +451,7 @@ class BrowserToolbox:
             manager = manager or BrowserManager()
             actions = BrowserActions(manager)
         self.actions = actions
+        self._mutations = asyncio.Lock()
 
     @property
     def manager(self) -> BrowserManager:
@@ -446,11 +464,19 @@ class BrowserToolbox:
         return as_openai_tools()
 
     async def call(
-        self, name: str, arguments: dict[str, Any] | None = None
+        self, name: str, arguments: dict[str, Any] | None = None, *, manual: bool = False
     ) -> dict[str, Any]:
         """Run a tool by name and never raise; errors are returned."""
+        read_only = is_read_only(name, arguments or {})
+        async with nullcontext() if read_only else self._mutations:
+            return await self._call(name, arguments, manual=manual, read_only=read_only)
+
+    async def _call(
+        self, name: str, arguments: dict[str, Any] | None, *, manual: bool, read_only: bool
+    ) -> dict[str, Any]:
         arguments = dict(arguments or {})
-        handler = getattr(self, f"_tool_{name.removeprefix('browser_')}", None)
+        action = name.removeprefix("browser_")
+        handler = getattr(self, f"_tool_{action}", None)
         if handler is None:
             return {
                 "ok": False,
@@ -458,13 +484,42 @@ class BrowserToolbox:
                 "error_type": "UnknownTool",
             }
         try:
+            page = self.manager.active_page
+            tab_action = str(arguments.get("action", "")).lower() if action == "tabs" else ""
+            intervention = {}
+            if page and not read_only and (
+                not manual or (action not in _NAVIGATION_TOOLS and is_google_sign_in(page.url))
+            ):
+                intervention = await self.manager.page_challenge(page)
+            if action == "open":
+                arguments["new_tab"] = not manual and bool(intervention)
+            if not manual and (action == "open" or tab_action in {"new", "open"}):
+                if isinstance(url := arguments.get("url"), str):
+                    intervention = await self._navigation_intervention(
+                        self.actions._normalize_url(url)
+                    )
+            if intervention and tab_action not in {"switch", "select"}:
+                return {
+                    "ok": False,
+                    "error": "Browser input is paused pending user intervention.",
+                    "error_type": "BrowserInterventionRequired",
+                    "url": page.url if page else "",
+                    **intervention,
+                }
+            if action == "fill_form":
+                arguments["manual"] = manual
             result = await handler(**arguments)
+            if isinstance(result, dict) and not read_only and action not in {"open", "click"}:
+                if page := self.manager.active_page:
+                    result.update(await self.manager.page_challenge(page))
         except BrowserError as exc:
             logger.debug("Tool %s failed: %s", name, exc)
+            page = self.manager.active_page
             return {
                 "ok": False,
                 "error": str(exc),
                 "error_type": type(exc).__name__,
+                **(await self.manager.page_challenge(page) if not read_only and page else {}),
             }
         except TypeError as exc:
             return {
@@ -485,6 +540,13 @@ class BrowserToolbox:
             return payload
         return {"ok": True, "result": result}
 
+    async def _navigation_intervention(self, destination: str) -> dict[str, Any]:
+        for page in self.manager.intervention_pages():
+            if same_site(page.url, destination):
+                if intervention := await self.manager.page_challenge(page):
+                    return {"url": page.url, **intervention}
+        return {}
+
     async def close(self) -> None:
         await self.actions.close()
 
@@ -499,8 +561,11 @@ class BrowserToolbox:
         url: str,
         wait_until: str = "domcontentloaded",
         timeout: int | None = None,
+        new_tab: bool = False,
     ) -> dict[str, Any]:
-        return await self.actions.navigate(url, wait_until=wait_until, timeout=timeout)
+        return await self.actions.navigate(
+            url, wait_until=wait_until, timeout=timeout, new_tab=new_tab
+        )
 
     async def _tool_snapshot(
         self,
@@ -588,8 +653,10 @@ class BrowserToolbox:
             timeout=timeout,
         )
 
-    async def _tool_fill_form(self, fields: list[dict[str, Any]]) -> dict[str, Any]:
-        return await self.actions.fill_form(fields)
+    async def _tool_fill_form(
+        self, fields: list[dict[str, Any]], *, manual: bool = False
+    ) -> dict[str, Any]:
+        return await self.actions.fill_form(fields, manual=manual)
 
     async def _tool_press(
         self,

@@ -41,9 +41,8 @@ class BrowserConfig:
             logging in for the first time.
         user_data_dir: Persistent Chromium profile directory.  Keeping this
             stable is what makes logins survive between agent runs.
-        channel: ``"chrome"`` launches the installed Google Chrome instead of
-            Playwright's bundled Chromium.  Google login flows are much more
-            reliable with it.
+        channel: ``"chrome"`` launches installed Google Chrome. By default,
+            Playwright launches full Chromium using the ``"chromium"`` channel.
         executable_path: Explicit browser binary (alternative to ``channel``).
         viewport: Browser window size.
         locale / timezone_id: Locale hints sent to sites.
@@ -60,9 +59,7 @@ class BrowserConfig:
         ignore_https_errors: Accept invalid TLS certificates.
         chromium_sandbox: ``None`` uses Playwright's default.  Set ``False``
             for containers that run as root.
-        stealth: Hide the most obvious automation flags.  Job portals have
-            aggressive bot detection, and login sessions are created manually
-            by the user anyway.
+        stealth: Legacy configuration field retained for compatibility.
         args: Extra Chromium command line arguments.
     """
 
@@ -85,7 +82,7 @@ class BrowserConfig:
     accept_downloads: bool = True
     ignore_https_errors: bool = False
     chromium_sandbox: bool | None = None
-    stealth: bool = True
+    stealth: bool = False
     args: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -97,6 +94,11 @@ class BrowserConfig:
             raise ValueError("viewport must be a (width, height) tuple")
         if self.channel and self.executable_path:
             raise ValueError("use either channel or executable_path, not both")
+        managed_flags = {"--remote-debugging-port", "--remote-debugging-address",
+                         "--remote-debugging-pipe", "--user-data-dir"}
+        if any(arg.split("=", 1)[0] in managed_flags for arg in self.args):
+            raise ValueError("Chromium profile and debugging flags are managed by Ultron")
+        self.stealth = False
 
     @classmethod
     def from_env(cls, **overrides: object) -> BrowserConfig:
@@ -119,7 +121,6 @@ class BrowserConfig:
             "enforce_whitelist": _env_bool("ULTRON_BROWSER_ENFORCE_WHITELIST", True),
             "accept_downloads": _env_bool("ULTRON_BROWSER_DOWNLOADS_ENABLED", True),
             "accept_dialogs": _env_bool("ULTRON_BROWSER_ACCEPT_DIALOGS", True),
-            "stealth": _env_bool("ULTRON_BROWSER_STEALTH", True),
         }
         channel = os.getenv("ULTRON_BROWSER_CHANNEL")
         if channel:
@@ -142,10 +143,14 @@ class BrowserConfig:
             values["viewport"] = (int(width), int(height))
 
         values.update(overrides)
+        if not values.get("channel") and not values.get("executable_path"):
+            values["executable_path"] = os.getenv("ULTRON_BROWSER_DEFAULT_EXECUTABLE") or None
         return cls(**values)  # type: ignore[arg-type]
 
     def ensure_dirs(self) -> None:
         """Create the profile, download and screenshot directories."""
-        self.user_data_dir.mkdir(parents=True, exist_ok=True)
+        self.user_data_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if os.name == "posix":
+            self.user_data_dir.chmod(0o700)
         self.downloads_dir.mkdir(parents=True, exist_ok=True)
         self.screenshots_dir.mkdir(parents=True, exist_ok=True)

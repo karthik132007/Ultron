@@ -11,7 +11,25 @@ ENV HOME=/root \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock README.md ./
+COPY pyproject.toml uv.lock ./
+
+RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 unzip \
+    && uv sync --frozen --no-dev --no-install-project \
+    && playwright install-deps chromium \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+COPY scripts/install_browser.py ./scripts/
+ARG CHROME_PROVIDER=chrome-for-testing
+ARG CHROME_FOR_TESTING_VERSION
+
+RUN case "$CHROME_PROVIDER" in \
+        chrome-for-testing) \
+            python scripts/install_browser.py --destination /opt/chrome-for-testing --version "${CHROME_FOR_TESTING_VERSION:-}" ;; \
+        playwright) playwright install --no-shell chromium ;; \
+        *) echo "Unknown CHROME_PROVIDER: $CHROME_PROVIDER" >&2; exit 1 ;; \
+    esac
+
+COPY README.md ./
 COPY src ./src
 COPY scripts ./scripts
 COPY schemas ./schemas
@@ -19,7 +37,6 @@ COPY docker/entrypoint.sh /usr/local/bin/ultron-entrypoint
 
 RUN chmod +x /usr/local/bin/ultron-entrypoint \
     && uv sync --frozen --no-dev \
-    && uv run --frozen playwright install --with-deps chromium \
     && (uv run --frozen python -c "from scripts.init import install_tectonic; install_tectonic('/usr/local/bin')" || true)
 
 EXPOSE 8000

@@ -1,4 +1,5 @@
 import asyncio
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,6 +12,7 @@ from ultron.agent.tools import browser_tools
 from ultron.backend import agent_controller as controller_module
 from ultron.backend.api import system as system_api
 from ultron.backend.app import app
+from ultron.browser.screencast import Screencast
 from ultron.db import connection, create, delete, read, update
 
 
@@ -205,7 +207,7 @@ class FakeToolbox:
     def __init__(self):
         self.calls = []
 
-    async def call(self, name, arguments):
+    async def call(self, name, arguments, *, manual=False):
         self.calls.append((name, arguments))
         return {"ok": True, "name": name, "arguments": arguments}
 
@@ -321,6 +323,8 @@ def test_browser_screenshot_returns_png(client, monkeypatch):
 def test_browser_screenshot_jpeg_and_live_ws_cdp(client, monkeypatch):
     import base64
 
+    acknowledged = threading.Event()
+
     class FakeCdpSession:
         def __init__(self):
             self.handlers = {}
@@ -332,6 +336,8 @@ def test_browser_screenshot_jpeg_and_live_ws_cdp(client, monkeypatch):
 
         async def send(self, method, params=None):
             self.sent.append((method, params))
+            if method == "Page.screencastFrameAck":
+                acknowledged.set()
             if method == "Page.startScreencast":
                 cb = self.handlers.get("Page.screencastFrame")
                 if cb:
@@ -361,13 +367,18 @@ def test_browser_screenshot_jpeg_and_live_ws_cdp(client, monkeypatch):
             return b"fake-png-bytes"
 
     class FakeManager:
+        def __init__(self):
+            self.active_page = FakePage()
+            self.screencast = Screencast(lambda: self.active_page)
+
         async def current_page(self):
-            return FakePage()
+            return self.active_page
 
     class FakeToolbox:
         manager = FakeManager()
 
-    monkeypatch.setattr(browser_tools, "get_browser_toolbox", lambda: FakeToolbox())
+    toolbox = FakeToolbox()
+    monkeypatch.setattr(browser_tools, "get_browser_toolbox", lambda: toolbox)
 
     jpeg_res = client.get("/browser/screenshot", params={"format": "jpeg", "quality": 55})
     assert jpeg_res.status_code == 200
@@ -375,13 +386,17 @@ def test_browser_screenshot_jpeg_and_live_ws_cdp(client, monkeypatch):
     assert jpeg_res.content == b"fake-jpeg-bytes"
 
     with client.websocket_connect("/browser/live?fps=10&format=jpeg&quality=60") as ws:
-        first = ws.receive_bytes()
-        second = ws.receive_bytes()
-        assert first == b"fake-jpeg-bytes"
-        assert second == b"fake-cdp-jpeg"
+        assert ws.receive_bytes() == b"fake-cdp-jpeg"
+        assert acknowledged.wait(timeout=2)
+        with client.websocket_connect("/browser/live?fps=5") as other:
+            assert other.receive_bytes() == b"fake-cdp-jpeg"
+        assert not fake_cdp.detached
+
+    with client.websocket_connect("/browser/live?format=png") as ws:
+        assert ws.receive_bytes() == b"fake-png-bytes"
 
     methods = [m for m, _ in fake_cdp.sent]
-    assert "Page.startScreencast" in methods
+    assert methods.count("Page.startScreencast") == 1
     assert "Page.screencastFrameAck" in methods
     assert "Page.stopScreencast" in methods
     assert fake_cdp.detached is True

@@ -1,7 +1,6 @@
 import asyncio
 
-from ultron.browser.actions import BrowserActions
-from ultron.browser.challenges import detect_bot_challenge
+from ultron.browser.challenges import detect_bot_challenge, inspect_page_challenge
 
 
 def test_detects_common_challenge_markers():
@@ -33,23 +32,33 @@ def test_ordinary_page_has_no_challenge():
     ) is None
 
 
-def test_navigation_result_includes_detected_challenge():
-    class Frame:
-        url = "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/"
-
+def test_page_intervention_uses_the_visible_challenge():
     class Page:
         url = "https://jobs.example.test/roles/1"
-        frames = [Frame()]
 
-        async def title(self):
-            return "Verification"
+        async def evaluate(self, script):
+            return {
+                "title": "Verification",
+                "text": "Checking your browser",
+                "widget": "",
+                "frames": ["https://challenges.cloudflare.com/cdn-cgi/challenge-platform/"],
+            }
 
-        async def content(self):
-            return "<main>Checking your browser</main>"
-
-    result = asyncio.run(
-        BrowserActions._include_bot_challenge(Page(), {"url": Page.url})
-    )
+    result = asyncio.run(inspect_page_challenge(Page()))
 
     assert result["bot_challenge"]["detected"] is True
     assert result["bot_challenge"]["provider"] == "Cloudflare"
+
+
+def test_indeed_http_restriction_and_google_sign_in_are_reported():
+    class Indeed:
+        url = "https://in.indeed.com/jobs?q=developer"
+
+    class Google:
+        url = "https://accounts.google.com/v3/signin"
+
+    denied = asyncio.run(inspect_page_challenge(Indeed(), http_status=403))
+    assert denied["bot_challenge"]["provider"] == "Indeed"
+
+    signin = asyncio.run(inspect_page_challenge(Google()))
+    assert signin["authentication_required"]["provider"] == "Google"
