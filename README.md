@@ -30,6 +30,18 @@ with `/browser/click`, `/browser/fill`, `/browser/type`, `/browser/press`,
 `/browser/navigate`, `/browser/eval`, or any tool through
 `/browser/actions/{tool_name}`.
 
+## User Dashboard (Next.js)
+
+Start the FastAPI backend first (`http://127.0.0.1:8000`), then start the Next.js dashboard in `dashboard/`:
+
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:3000` (CORS is pre-configured in `ultron.backend.app` for `localhost:3000` and `127.0.0.1:3000`). Set `NEXT_PUBLIC_ULTRON_API_URL` or edit the API URL directly in the dashboard's top bar if the backend runs on a different host/port.
+
 ## Docker
 
 Build the image and start the API container:
