@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -56,3 +56,29 @@ class AgentPromptRequest(BaseModel):
 class BrowserActionRequest(BaseModel):
     name: str = Field(min_length=1)
     arguments: dict[str, Any] = Field(default_factory=dict)
+
+
+class BrowserInputRequest(BaseModel):
+    action: Literal[
+        "move",
+        "down",
+        "up",
+        "click",
+        "dblclick",
+        "drag",
+        "wheel",
+        "key",
+        "keydown",
+        "keyup",
+        "type",
+    ]
+    x: float | None = None
+    y: float | None = None
+    start_x: float | None = None
+    start_y: float | None = None
+    button: Literal["left", "middle", "right"] = "left"
+    click_count: int = Field(default=1, ge=1, le=3)
+    delta_x: float = 0.0
+    delta_y: float = 0.0
+    key: str | None = None
+    text: str | None = None

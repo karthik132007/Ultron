@@ -316,3 +316,155 @@ def test_browser_screenshot_returns_png(client, monkeypatch):
     assert response.headers["content-type"] == "image/png"
     assert response.content == b"fake-png-bytes"
     assert response.headers["x-ultron-page-url"] == "https://example.test/jobs/1"
+
+
+def test_browser_screenshot_jpeg_and_live_ws_cdp(client, monkeypatch):
+    import base64
+
+    class FakeCdpSession:
+        def __init__(self):
+            self.handlers = {}
+            self.sent = []
+            self.detached = False
+
+        def on(self, event_name, callback):
+            self.handlers[event_name] = callback
+
+        async def send(self, method, params=None):
+            self.sent.append((method, params))
+            if method == "Page.startScreencast":
+                cb = self.handlers.get("Page.screencastFrame")
+                if cb:
+                    cb(
+                        {
+                            "data": base64.b64encode(b"fake-cdp-jpeg").decode("ascii"),
+                            "sessionId": 42,
+                        }
+                    )
+
+        async def detach(self):
+            self.detached = True
+
+    fake_cdp = FakeCdpSession()
+
+    class FakeContext:
+        async def new_cdp_session(self, page):
+            return fake_cdp
+
+    class FakePage:
+        url = "https://example.test/jobs/2"
+        context = FakeContext()
+
+        async def screenshot(self, full_page=False, type="png", **kwargs):
+            if type == "jpeg":
+                return b"fake-jpeg-bytes"
+            return b"fake-png-bytes"
+
+    class FakeManager:
+        async def current_page(self):
+            return FakePage()
+
+    class FakeToolbox:
+        manager = FakeManager()
+
+    monkeypatch.setattr(browser_tools, "get_browser_toolbox", lambda: FakeToolbox())
+
+    jpeg_res = client.get("/browser/screenshot", params={"format": "jpeg", "quality": 55})
+    assert jpeg_res.status_code == 200
+    assert jpeg_res.headers["content-type"] == "image/jpeg"
+    assert jpeg_res.content == b"fake-jpeg-bytes"
+
+    with client.websocket_connect("/browser/live?fps=10&format=jpeg&quality=60") as ws:
+        first = ws.receive_bytes()
+        second = ws.receive_bytes()
+        assert first == b"fake-jpeg-bytes"
+        assert second == b"fake-cdp-jpeg"
+
+    methods = [m for m, _ in fake_cdp.sent]
+    assert "Page.startScreencast" in methods
+    assert "Page.screencastFrameAck" in methods
+    assert "Page.stopScreencast" in methods
+    assert fake_cdp.detached is True
+
+
+def test_browser_input_dispatches_mouse_and_keyboard(client, monkeypatch):
+    events = []
+
+    class FakeMouse:
+        async def move(self, x, y, steps=None):
+            events.append(("move", x, y, steps))
+
+        async def down(self, button="left", click_count=1):
+            events.append(("down", button, click_count))
+
+        async def up(self, button="left", click_count=1):
+            events.append(("up", button, click_count))
+
+        async def click(self, x, y, button="left", click_count=1):
+            events.append(("click", x, y, button, click_count))
+
+        async def wheel(self, dx, dy):
+            events.append(("wheel", dx, dy))
+
+    class FakeKeyboard:
+        async def press(self, key):
+            events.append(("key", key))
+
+        async def down(self, key):
+            events.append(("keydown", key))
+
+        async def up(self, key):
+            events.append(("keyup", key))
+
+        async def type(self, text, delay=0):
+            events.append(("type", text))
+
+        async def insert_text(self, text):
+            events.append(("insert_text", text))
+
+    class FakePage:
+        url = "https://example.test/"
+        mouse = FakeMouse()
+        keyboard = FakeKeyboard()
+
+    class FakeManager:
+        async def current_page(self):
+            return FakePage()
+
+    class FakeToolbox:
+        manager = FakeManager()
+
+    monkeypatch.setattr(browser_tools, "get_browser_toolbox", lambda: FakeToolbox())
+
+    assert (
+        client.post(
+            "/browser/input", json={"action": "click", "x": 120, "y": 240}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/browser/input",
+            json={"action": "wheel", "x": 120, "y": 240, "delta_x": 0, "delta_y": 320},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/browser/input", json={"action": "type", "text": "hello"}
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/browser/input", json={"action": "key", "key": "Enter"}
+        ).status_code
+        == 200
+    )
+
+    assert ("click", 120.0, 240.0, "left", 1) in events
+    assert ("wheel", 0.0, 320.0) in events
+    assert ("type", "hello") in events
+    assert ("key", "Enter") in events
+
+
