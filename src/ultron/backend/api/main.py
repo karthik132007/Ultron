@@ -5,13 +5,15 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 
 from ..agent_controller import AgentBusyError, agent_controller
-from . import agent, browser, db, system
+from . import agent, browser, config, db, fetching, system
 
 router = APIRouter()
 router.include_router(system.router)
 router.include_router(agent.router)
 router.include_router(browser.router)
 router.include_router(db.router)
+router.include_router(config.router)
+router.include_router(fetching.router)
 
 
 @router.post("/run", tags=["agent"])

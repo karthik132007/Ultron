@@ -14,7 +14,10 @@ from ultron.agent.tools.db_tools import db_read_tools
 from ultron.agent.tools.loop_tools import application_queue, build_loop_tools
 from ultron.backend.models import Job
 from ultron.browser.config import DEFAULT_WHITELIST_PATH
-from ultron.core_engine.fetching_engine.greenhouse.main import fetch_filtered
+from ultron.core_engine.fetching_engine import (
+    JOB_SOURCES,
+    fetch_all_sources as fetch_filtered,
+)
 from ultron.core_engine.processing_engine.main import process_jobs
 from ultron.db.create import add_job_to_db
 from ultron.db.read import get_job_by_url, get_jobs
@@ -29,11 +32,13 @@ ATS_DOMAINS = {
 }
 
 
-async def discover_greenhouse_jobs() -> dict:
-    fetched_jobs = await fetch_filtered()
-    processed_jobs = process_jobs(fetched_jobs)
+def save_processed_jobs(
+    processed_jobs: list[dict],
+    *,
+    fetched_count: int | None = None,
+) -> dict:
     counts = {
-        "fetched": len(fetched_jobs),
+        "fetched": len(processed_jobs) if fetched_count is None else fetched_count,
         "processed": len(processed_jobs),
         "saved": 0,
         "existing": 0,
@@ -66,6 +71,15 @@ async def discover_greenhouse_jobs() -> dict:
             counts["failed"] += 1
 
     return counts
+
+
+async def discover_greenhouse_jobs() -> dict:
+    fetched_jobs = await fetch_filtered()
+    processed_jobs = process_jobs(fetched_jobs)
+    return save_processed_jobs(processed_jobs, fetched_count=len(fetched_jobs))
+
+
+discover_jobs = discover_greenhouse_jobs
 
 
 def discovery_sites(whitelist_path: Path | str | None = None) -> list[str]:
@@ -148,9 +162,10 @@ async def run_main_loop(
             result["sites"].append(unit_result)
 
         stored_jobs = get_jobs(status="discovered", limit=10000)
+        ats_sources = set(JOB_SOURCES.keys())
         greenhouse_jobs = [
             job for job in stored_jobs
-            if (job.get("job_source") or "").lower() == "greenhouse"
+            if (job.get("job_source") or "").lower() in ats_sources
         ]
         if limit is not None:
             greenhouse_jobs = greenhouse_jobs[:max(0, limit)]

@@ -10,6 +10,8 @@ from sqlalchemy.pool import StaticPool
 from ultron.agent import main_loop
 from ultron.agent.tools import browser_tools
 from ultron.backend import agent_controller as controller_module
+from ultron.backend.api import config as config_api
+from ultron.backend.api import fetching as fetching_api
 from ultron.backend.api import system as system_api
 from ultron.backend.app import app
 from ultron.browser.screencast import Screencast
@@ -482,4 +484,205 @@ def test_browser_input_dispatches_mouse_and_keyboard(client, monkeypatch):
     assert ("type", "hello") in events
     assert ("key", "Enter") in events
 
+
+def test_config_shortcuts_for_preferences_skills_and_projects(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(config_api, "_ULTRON_HOME", tmp_path)
+
+    assert client.get("/config/preferences").json() == {}
+    assert client.get("/config/skills").json() == []
+    assert client.get("/config/projects").json() == []
+
+    put_prefs = client.put(
+        "/config/preferences",
+        json={"user_notes": ["One page only"], "browser": {"headless": True}},
+    )
+    assert put_prefs.status_code == 200
+    assert (tmp_path / "preferences.json").is_file()
+
+    patch_prefs = client.patch(
+        "/config/preferences",
+        json={"browser": {"stealth": True}},
+    )
+    assert patch_prefs.status_code == 200
+    assert patch_prefs.json() == {
+        "user_notes": ["One page only"],
+        "browser": {"headless": True, "stealth": True},
+    }
+
+    skills = ["Python", "FastAPI", "SQL"]
+    put_skills = client.put("/config/skills", json=skills)
+    assert put_skills.status_code == 200
+    assert client.get("/config/skills").json() == skills
+    assert (tmp_path / "facts" / "skills.json").is_file()
+
+    projects = [{"name": "Ultron", "stack": ["Python", "FastAPI"]}]
+    put_projects = client.put("/config/projects", json=projects)
+    assert put_projects.status_code == 200
+    assert client.get("/config/projects").json() == projects
+    assert (tmp_path / "facts" / "projects.json").is_file()
+
+
+def test_config_files_crud_and_security_guards(client, monkeypatch, tmp_path):
+    ultron_home = tmp_path / "ultron_home"
+    ultron_home.mkdir()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("top-secret", encoding="utf-8")
+    (ultron_home / "db.db").write_bytes(b"sqlite")
+    (ultron_home / "logs").mkdir()
+    (ultron_home / "logs" / "app.log").write_text("log line", encoding="utf-8")
+    (ultron_home / "escape_link.txt").symlink_to(outside)
+
+    monkeypatch.setattr(config_api, "_ULTRON_HOME", ultron_home)
+
+    # Create JSON and text files anywhere under ~/.ultron
+    assert (
+        client.put(
+            "/config/files/facts/custom.json",
+            json={"content": {"enabled": True, "nested": {"a": 1}}},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            "/config/files/data/resumes/base.tex",
+            json={"content": r"\documentclass{article}"},
+        ).status_code
+        == 200
+    )
+
+    # Invalid JSON into .json file is rejected with 400
+    bad_json = client.put(
+        "/config/files/facts/broken.json",
+        json={"content": "{not valid json"},
+    )
+    assert bad_json.status_code == 400
+
+    # List files (excludes db.db and runtime logs by default)
+    listing = client.get("/config/files").json()
+    listed_paths = [entry["path"] for entry in listing["files"]]
+    assert "facts/custom.json" in listed_paths
+    assert "data/resumes/base.tex" in listed_paths
+    assert "db.db" not in listed_paths
+    assert "logs/app.log" not in listed_paths
+
+    listing_with_runtime = client.get("/config/files", params={"include_runtime": "true"}).json()
+    assert "logs/app.log" in [entry["path"] for entry in listing_with_runtime["files"]]
+    assert "db.db" not in [entry["path"] for entry in listing_with_runtime["files"]]
+
+    # Read JSON & text files (envelope and raw)
+    read_json = client.get("/config/files/facts/custom.json")
+    assert read_json.status_code == 200
+    assert read_json.json() == {
+        "path": "facts/custom.json",
+        "format": "json",
+        "content": {"enabled": True, "nested": {"a": 1}},
+    }
+
+    read_raw = client.get("/config/files/data/resumes/base.tex", params={"raw": "true"})
+    assert read_raw.status_code == 200
+    assert read_raw.text == r"\documentclass{article}"
+
+    # Patch JSON object file
+    patched = client.patch(
+        "/config/files/facts/custom.json",
+        json={"nested": {"b": 2}},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["content"] == {"enabled": True, "nested": {"a": 1, "b": 2}}
+
+    # Delete file
+    deleted = client.delete("/config/files/data/resumes/base.tex")
+    assert deleted.status_code == 200
+    assert client.get("/config/files/data/resumes/base.tex").status_code == 404
+
+    # Protected paths and traversal / symlink escapes are blocked
+    assert client.get("/config/files/db.db").status_code == 403
+    assert client.put("/config/files/db.db", json={"content": "x"}).status_code == 403
+    assert client.put("/config/files/bin/tectonic", json={"content": "x"}).status_code == 403
+    assert client.get("/config/files/escape_link.txt").status_code == 403
+    assert client.get("/config/files/..%2Fsecret.txt").status_code in {400, 403}
+
+
+def test_fetching_engine_endpoints_run_without_agent_loop(client, monkeypatch):
+    loop_called = []
+
+    async def fail_if_loop_called(**kwargs):
+        loop_called.append(kwargs)
+        raise AssertionError("run_main_loop should not be called by /fetching/run")
+
+    monkeypatch.setattr(main_loop, "run_main_loop", fail_if_loop_called)
+
+    sources_resp = client.get("/fetching/sources")
+    assert sources_resp.status_code == 200
+    assert set(sources_resp.json()["sources"]) >= {"greenhouse", "lever", "ashby", "workday"}
+
+    sample_listings = [
+        {
+            "external_id": "gh-1",
+            "company": "Stripe",
+            "title": "Backend Engineer",
+            "location": "Bengaluru",
+            "description": "Build payments APIs",
+            "apply_url": "https://job-boards.greenhouse.io/stripe/jobs/1",
+            "updated_at": "2026-01-01T00:00:00Z",
+            "source": "greenhouse",
+        },
+        {
+            "external_id": "lv-1",
+            "company": "CRED",
+            "title": "Software Engineer",
+            "location": "Bangalore, Karnataka",
+            "description": "Build fintech systems",
+            "apply_url": "https://jobs.lever.co/cred/lv-1",
+            "updated_at": "2026-01-01T00:00:00+00:00",
+            "source": "lever",
+        },
+    ]
+
+    async def fake_fetch_all_sources(*, sources=None):
+        if sources is None:
+            return sample_listings
+        if "unknown" in sources:
+            raise ValueError("Unknown job source: 'unknown'")
+        return [job for job in sample_listings if job["source"] in sources]
+
+    monkeypatch.setattr(fetching_api, "fetch_all_sources", fake_fetch_all_sources)
+
+    # Preview mode (save_to_db=False, include_jobs=True)
+    preview = client.post(
+        "/fetching/run",
+        json={"sources": ["lever"], "save_to_db": False, "include_jobs": True},
+    )
+    assert preview.status_code == 200, preview.text
+    preview_data = preview.json()
+    assert preview_data["sources"] == ["lever"]
+    assert preview_data["saved_to_db"] is False
+    assert preview_data["fetched"] == 1
+    assert preview_data["processed"] == 1
+    assert preview_data["saved"] == 0
+    assert len(preview_data["jobs"]) == 1
+    assert preview_data["jobs"][0]["source"] == "lever"
+    assert client.get("/db/jobs").json() == []
+
+    # Full run saving to DB
+    first_run = client.post("/fetching/run")
+    assert first_run.status_code == 200, first_run.text
+    first_data = first_run.json()
+    assert first_data["fetched"] == 2
+    assert first_data["processed"] == 2
+    assert first_data["saved"] == 2
+    assert first_data["existing"] == 0
+    assert first_data["failed"] == 0
+    assert len(client.get("/db/jobs").json()) == 2
+
+    # Second run skips existing jobs
+    second_run = client.post("/fetching/run", json={})
+    assert second_run.status_code == 200
+    assert second_run.json()["saved"] == 0
+    assert second_run.json()["existing"] == 2
+
+    # Unknown source returns 400
+    bad_source = client.post("/fetching/run", json={"sources": ["unknown"]})
+    assert bad_source.status_code == 400
+    assert loop_called == []
 

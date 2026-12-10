@@ -1,17 +1,33 @@
 [
   {
-    "company_name": "Abnormal AI",
-    "board_token": "abnormalsecurity",
-    "careers_url": "https://job-boards.greenhouse.io/abnormalsecurity",
-    "api_url": "https://boards-api.greenhouse.io/v1/boards/abnormalsecurity/jobs",
-    "india_presence": null,
-    "category": "Cybersecurity"
+    "company_name": "6sense",
+    "board_token": "6sense",
+    "careers_url": "https://job-boards.greenhouse.io/6sense",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/6sense/jobs",
+    "india_presence": true,
+    "category": "Marketing SaaS"
+  },
+  {
+    "company_name": "Acquia",
+    "board_token": "acquia",
+    "careers_url": "https://job-boards.greenhouse.io/acquia",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/acquia/jobs",
+    "india_presence": true,
+    "category": "CMS"
   },
   {
     "company_name": "Addepar",
     "board_token": "addepar1",
     "careers_url": "https://job-boards.greenhouse.io/addepar1",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/addepar1/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "Affirm",
+    "board_token": "affirm",
+    "careers_url": "https://job-boards.greenhouse.io/affirm",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/affirm/jobs",
     "india_presence": true,
     "category": "Fintech"
   },
@@ -32,6 +48,22 @@
     "category": "Marketplace"
   },
   {
+    "company_name": "Airtable",
+    "board_token": "airtable",
+    "careers_url": "https://job-boards.greenhouse.io/airtable",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/airtable/jobs",
+    "india_presence": true,
+    "category": "Collaboration SaaS"
+  },
+  {
+    "company_name": "Alpaca",
+    "board_token": "alpaca",
+    "careers_url": "https://job-boards.greenhouse.io/alpaca",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/alpaca/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
     "company_name": "AlphaSense India",
     "board_token": "alphasenseindia",
     "careers_url": "https://job-boards.greenhouse.io/alphasenseindia",
@@ -46,6 +78,94 @@
     "api_url": "https://boards-api.greenhouse.io/v1/boards/appian/jobs",
     "india_presence": true,
     "category": "Enterprise SaaS"
+  },
+  {
+    "company_name": "Asana",
+    "board_token": "asana",
+    "careers_url": "https://job-boards.greenhouse.io/asana",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/asana/jobs",
+    "india_presence": true,
+    "category": "Productivity SaaS"
+  },
+  {
+    "company_name": "Attentive",
+    "board_token": "attentive",
+    "careers_url": "https://job-boards.greenhouse.io/attentive",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/attentive/jobs",
+    "india_presence": true,
+    "category": "Marketing SaaS"
+  },
+  {
+    "company_name": "Aura",
+    "board_token": "aura",
+    "careers_url": "https://job-boards.greenhouse.io/aura",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/aura/jobs",
+    "india_presence": true,
+    "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Axi (AxiCorp)",
+    "board_token": "axicorpfinancialservicesptyltd",
+    "careers_url": "https://job-boards.greenhouse.io/axicorpfinancialservicesptyltd",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/axicorpfinancialservicesptyltd/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "Axonius",
+    "board_token": "axonius",
+    "careers_url": "https://job-boards.greenhouse.io/axonius",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/axonius/jobs",
+    "india_presence": true,
+    "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Bitwarden",
+    "board_token": "bitwarden",
+    "careers_url": "https://job-boards.greenhouse.io/bitwarden",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/bitwarden/jobs",
+    "india_presence": true,
+    "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Block (Square)",
+    "board_token": "block",
+    "careers_url": "https://job-boards.greenhouse.io/block",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/block/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "Bloomreach",
+    "board_token": "bloomreach",
+    "careers_url": "https://job-boards.greenhouse.io/bloomreach",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/bloomreach/jobs",
+    "india_presence": true,
+    "category": "E-commerce SaaS"
+  },
+  {
+    "company_name": "Braze",
+    "board_token": "braze",
+    "careers_url": "https://job-boards.greenhouse.io/braze",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/braze/jobs",
+    "india_presence": true,
+    "category": "Marketing SaaS"
+  },
+  {
+    "company_name": "Brex",
+    "board_token": "brex",
+    "careers_url": "https://job-boards.greenhouse.io/brex",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/brex/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "BrightHire",
+    "board_token": "brighthire",
+    "careers_url": "https://job-boards.greenhouse.io/brighthire",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/brighthire/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
   },
   {
     "company_name": "Britive",
@@ -64,12 +184,68 @@
     "category": "HR Tech"
   },
   {
+    "company_name": "Bugcrowd",
+    "board_token": "bugcrowd",
+    "careers_url": "https://job-boards.greenhouse.io/bugcrowd",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/bugcrowd/jobs",
+    "india_presence": true,
+    "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Built In",
+    "board_token": "builtin",
+    "careers_url": "https://job-boards.greenhouse.io/builtin",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/builtin/jobs",
+    "india_presence": true,
+    "category": "Recruiting Platform"
+  },
+  {
+    "company_name": "Calendly",
+    "board_token": "calendly",
+    "careers_url": "https://job-boards.greenhouse.io/calendly",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/calendly/jobs",
+    "india_presence": true,
+    "category": "Productivity SaaS"
+  },
+  {
+    "company_name": "Calm",
+    "board_token": "calm",
+    "careers_url": "https://job-boards.greenhouse.io/calm",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/calm/jobs",
+    "india_presence": true,
+    "category": "HealthTech"
+  },
+  {
+    "company_name": "Cameo",
+    "board_token": "cameo",
+    "careers_url": "https://job-boards.greenhouse.io/cameo",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/cameo/jobs",
+    "india_presence": true,
+    "category": "Marketplace"
+  },
+  {
     "company_name": "Capco",
     "board_token": "capco",
     "careers_url": "https://job-boards.greenhouse.io/capco",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/capco/jobs",
     "india_presence": true,
     "category": "Consulting"
+  },
+  {
+    "company_name": "Carta",
+    "board_token": "carta",
+    "careers_url": "https://job-boards.greenhouse.io/carta",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/carta/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "Carta Healthcare",
+    "board_token": "cartahealthcare",
+    "careers_url": "https://job-boards.greenhouse.io/cartahealthcare",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/cartahealthcare/jobs",
+    "india_presence": true,
+    "category": "HealthTech"
   },
   {
     "company_name": "Celonis",
@@ -80,12 +256,44 @@
     "category": "Enterprise SaaS"
   },
   {
+    "company_name": "Chainguard",
+    "board_token": "chainguard",
+    "careers_url": "https://job-boards.greenhouse.io/chainguard",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/chainguard/jobs",
+    "india_presence": true,
+    "category": "Cloud Security"
+  },
+  {
+    "company_name": "Checkr",
+    "board_token": "checkr",
+    "careers_url": "https://job-boards.greenhouse.io/checkr",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/checkr/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
+  },
+  {
+    "company_name": "CircleCI",
+    "board_token": "circleci",
+    "careers_url": "https://job-boards.greenhouse.io/circleci",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/circleci/jobs",
+    "india_presence": true,
+    "category": "DevTools"
+  },
+  {
     "company_name": "Cloudflare",
     "board_token": "cloudflare",
     "careers_url": "https://job-boards.greenhouse.io/cloudflare",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/cloudflare/jobs",
     "india_presence": true,
     "category": "Cloud Infrastructure"
+  },
+  {
+    "company_name": "Cockroach Labs",
+    "board_token": "cockroachlabs",
+    "careers_url": "https://job-boards.greenhouse.io/cockroachlabs",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/cockroachlabs/jobs",
+    "india_presence": true,
+    "category": "Database"
   },
   {
     "company_name": "Cognite",
@@ -100,8 +308,16 @@
     "board_token": "coinbase",
     "careers_url": "https://job-boards.greenhouse.io/coinbase",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/coinbase/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Fintech"
+  },
+  {
+    "company_name": "Collibra",
+    "board_token": "collibra",
+    "careers_url": "https://job-boards.greenhouse.io/collibra",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/collibra/jobs",
+    "india_presence": true,
+    "category": "Data Governance"
   },
   {
     "company_name": "CommerceIQ",
@@ -136,12 +352,52 @@
     "category": "IT SaaS"
   },
   {
+    "company_name": "Contentful",
+    "board_token": "contentful",
+    "careers_url": "https://job-boards.greenhouse.io/contentful",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/contentful/jobs",
+    "india_presence": true,
+    "category": "CMS"
+  },
+  {
+    "company_name": "Coursera",
+    "board_token": "coursera",
+    "careers_url": "https://job-boards.greenhouse.io/coursera",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/coursera/jobs",
+    "india_presence": true,
+    "category": "EdTech"
+  },
+  {
+    "company_name": "Cresta",
+    "board_token": "cresta",
+    "careers_url": "https://job-boards.greenhouse.io/cresta",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/cresta/jobs",
+    "india_presence": true,
+    "category": "AI Customer Support"
+  },
+  {
+    "company_name": "Culture Amp",
+    "board_token": "cultureamp",
+    "careers_url": "https://job-boards.greenhouse.io/cultureamp",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/cultureamp/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
+  },
+  {
     "company_name": "Databricks",
     "board_token": "databricks",
     "careers_url": "https://job-boards.greenhouse.io/databricks",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/databricks/jobs",
     "india_presence": true,
     "category": "Data & AI"
+  },
+  {
+    "company_name": "Datadog",
+    "board_token": "datadog",
+    "careers_url": "https://job-boards.greenhouse.io/datadog",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/datadog/jobs",
+    "india_presence": true,
+    "category": "Observability"
   },
   {
     "company_name": "DeepIntent",
@@ -152,12 +408,68 @@
     "category": "AdTech"
   },
   {
+    "company_name": "Deepwatch India",
+    "board_token": "deepwatchindia",
+    "careers_url": "https://job-boards.greenhouse.io/deepwatchindia",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/deepwatchindia/jobs",
+    "india_presence": true,
+    "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Descript",
+    "board_token": "descript",
+    "careers_url": "https://job-boards.greenhouse.io/descript",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/descript/jobs",
+    "india_presence": true,
+    "category": "AI Video"
+  },
+  {
+    "company_name": "Discord",
+    "board_token": "discord",
+    "careers_url": "https://job-boards.greenhouse.io/discord",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/discord/jobs",
+    "india_presence": true,
+    "category": "Communications"
+  },
+  {
+    "company_name": "Doma",
+    "board_token": "doma",
+    "careers_url": "https://job-boards.greenhouse.io/doma",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/doma/jobs",
+    "india_presence": true,
+    "category": "PropTech"
+  },
+  {
     "company_name": "DoorDash India",
     "board_token": "doordashindia",
     "careers_url": "https://job-boards.greenhouse.io/doordashindia",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/doordashindia/jobs",
     "india_presence": true,
     "category": "Marketplace"
+  },
+  {
+    "company_name": "Doximity",
+    "board_token": "doximity",
+    "careers_url": "https://job-boards.greenhouse.io/doximity",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/doximity/jobs",
+    "india_presence": true,
+    "category": "HealthTech"
+  },
+  {
+    "company_name": "Dremio",
+    "board_token": "dremio",
+    "careers_url": "https://job-boards.greenhouse.io/dremio",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/dremio/jobs",
+    "india_presence": true,
+    "category": "Data Lakehouse"
+  },
+  {
+    "company_name": "Dropbox",
+    "board_token": "dropbox",
+    "careers_url": "https://job-boards.greenhouse.io/dropbox",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/dropbox/jobs",
+    "india_presence": true,
+    "category": "Cloud Storage"
   },
   {
     "company_name": "Druva",
@@ -174,6 +486,14 @@
     "api_url": "https://boards-api.greenhouse.io/v1/boards/dscout/jobs",
     "india_presence": true,
     "category": "SaaS"
+  },
+  {
+    "company_name": "Duolingo",
+    "board_token": "duolingo",
+    "careers_url": "https://job-boards.greenhouse.io/duolingo",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/duolingo/jobs",
+    "india_presence": true,
+    "category": "EdTech"
   },
   {
     "company_name": "EBANX",
@@ -216,12 +536,44 @@
     "category": "InsurTech"
   },
   {
+    "company_name": "Everlaw",
+    "board_token": "everlaw",
+    "careers_url": "https://job-boards.greenhouse.io/everlaw",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/everlaw/jobs",
+    "india_presence": true,
+    "category": "Legal Tech"
+  },
+  {
     "company_name": "Everpure (formerly Pure Storage)",
     "board_token": "purestorage",
     "careers_url": "https://job-boards.greenhouse.io/purestorage",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/purestorage/jobs",
     "india_presence": true,
     "category": "Data Infrastructure"
+  },
+  {
+    "company_name": "Faire",
+    "board_token": "faire",
+    "careers_url": "https://job-boards.greenhouse.io/faire",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/faire/jobs",
+    "india_presence": true,
+    "category": "Marketplace"
+  },
+  {
+    "company_name": "FalconX",
+    "board_token": "falconx",
+    "careers_url": "https://job-boards.greenhouse.io/falconx",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/falconx/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "Fastly",
+    "board_token": "fastly",
+    "careers_url": "https://job-boards.greenhouse.io/fastly",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/fastly/jobs",
+    "india_presence": true,
+    "category": "CDN"
   },
   {
     "company_name": "Figma",
@@ -232,12 +584,28 @@
     "category": "Design Software"
   },
   {
+    "company_name": "Fireblocks",
+    "board_token": "fireblocks",
+    "careers_url": "https://job-boards.greenhouse.io/fireblocks",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/fireblocks/jobs",
+    "india_presence": true,
+    "category": "Cybersecurity"
+  },
+  {
     "company_name": "Fivetran",
     "board_token": "fivetran",
     "careers_url": "https://job-boards.greenhouse.io/fivetran",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/fivetran/jobs",
     "india_presence": true,
     "category": "Data Integration"
+  },
+  {
+    "company_name": "Flexport",
+    "board_token": "flexport",
+    "careers_url": "https://job-boards.greenhouse.io/flexport",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/flexport/jobs",
+    "india_presence": true,
+    "category": "Logistics"
   },
   {
     "company_name": "Flix",
@@ -256,6 +624,22 @@
     "category": "Logistics SaaS"
   },
   {
+    "company_name": "Fresh Prints",
+    "board_token": "freshprints",
+    "careers_url": "https://job-boards.greenhouse.io/freshprints",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/freshprints/jobs",
+    "india_presence": true,
+    "category": "E-commerce"
+  },
+  {
+    "company_name": "G-P (Globalization Partners)",
+    "board_token": "globalizationpartners",
+    "careers_url": "https://job-boards.greenhouse.io/globalizationpartners",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/globalizationpartners/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
+  },
+  {
     "company_name": "GitLab",
     "board_token": "gitlab",
     "careers_url": "https://job-boards.greenhouse.io/gitlab",
@@ -272,12 +656,28 @@
     "category": "AI"
   },
   {
+    "company_name": "Greenhouse",
+    "board_token": "greenhouse",
+    "careers_url": "https://job-boards.greenhouse.io/greenhouse",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
+  },
+  {
     "company_name": "Groww",
     "board_token": "groww",
     "careers_url": "https://job-boards.greenhouse.io/groww",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/groww/jobs",
     "india_presence": true,
     "category": "Fintech"
+  },
+  {
+    "company_name": "Gusto",
+    "board_token": "gusto",
+    "careers_url": "https://job-boards.greenhouse.io/gusto",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/gusto/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
   },
   {
     "company_name": "HackerRank",
@@ -288,12 +688,100 @@
     "category": "Developer Platform"
   },
   {
+    "company_name": "HighRadius",
+    "board_token": "highradius",
+    "careers_url": "https://job-boards.greenhouse.io/highradius",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/highradius/jobs",
+    "india_presence": true,
+    "category": "Fintech SaaS"
+  },
+  {
+    "company_name": "Honeycomb",
+    "board_token": "honeycomb",
+    "careers_url": "https://job-boards.greenhouse.io/honeycomb",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/honeycomb/jobs",
+    "india_presence": true,
+    "category": "Observability"
+  },
+  {
+    "company_name": "Human Interest",
+    "board_token": "humaninterest",
+    "careers_url": "https://job-boards.greenhouse.io/humaninterest",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/humaninterest/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
     "company_name": "InMobi",
     "board_token": "inmobi",
     "careers_url": "https://job-boards.greenhouse.io/inmobi",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/inmobi/jobs",
     "india_presence": true,
     "category": "AdTech"
+  },
+  {
+    "company_name": "Instacart",
+    "board_token": "instacart",
+    "careers_url": "https://job-boards.greenhouse.io/instacart",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/instacart/jobs",
+    "india_presence": true,
+    "category": "Marketplace"
+  },
+  {
+    "company_name": "Intercom",
+    "board_token": "intercom",
+    "careers_url": "https://job-boards.greenhouse.io/intercom",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/intercom/jobs",
+    "india_presence": true,
+    "category": "Customer Support SaaS"
+  },
+  {
+    "company_name": "JetBrains",
+    "board_token": "jetbrains",
+    "careers_url": "https://job-boards.greenhouse.io/jetbrains",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/jetbrains/jobs",
+    "india_presence": true,
+    "category": "DevTools"
+  },
+  {
+    "company_name": "Jumio",
+    "board_token": "jumio",
+    "careers_url": "https://job-boards.greenhouse.io/jumio",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/jumio/jobs",
+    "india_presence": true,
+    "category": "Identity Verification"
+  },
+  {
+    "company_name": "Klaviyo",
+    "board_token": "klaviyo",
+    "careers_url": "https://job-boards.greenhouse.io/klaviyo",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/klaviyo/jobs",
+    "india_presence": true,
+    "category": "Marketing SaaS"
+  },
+  {
+    "company_name": "Labelbox",
+    "board_token": "labelbox",
+    "careers_url": "https://job-boards.greenhouse.io/labelbox",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/labelbox/jobs",
+    "india_presence": true,
+    "category": "AI Data Platform"
+  },
+  {
+    "company_name": "Lattice",
+    "board_token": "lattice",
+    "careers_url": "https://job-boards.greenhouse.io/lattice",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/lattice/jobs",
+    "india_presence": true,
+    "category": "HR Tech"
+  },
+  {
+    "company_name": "LaunchDarkly",
+    "board_token": "launchdarkly",
+    "careers_url": "https://job-boards.greenhouse.io/launchdarkly",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/launchdarkly/jobs",
+    "india_presence": true,
+    "category": "DevTools"
   },
   {
     "company_name": "Litmos",
@@ -304,6 +792,14 @@
     "category": "EdTech"
   },
   {
+    "company_name": "Lyft",
+    "board_token": "lyft",
+    "careers_url": "https://job-boards.greenhouse.io/lyft",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/lyft/jobs",
+    "india_presence": true,
+    "category": "Marketplace"
+  },
+  {
     "company_name": "Machinify India",
     "board_token": "machinify-india",
     "careers_url": "https://job-boards.greenhouse.io/machinify-india",
@@ -312,11 +808,27 @@
     "category": "HealthTech AI"
   },
   {
+    "company_name": "Mesh",
+    "board_token": "mesh",
+    "careers_url": "https://job-boards.greenhouse.io/mesh",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/mesh/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
+    "company_name": "Mixpanel",
+    "board_token": "mixpanel",
+    "careers_url": "https://job-boards.greenhouse.io/mixpanel",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/mixpanel/jobs",
+    "india_presence": true,
+    "category": "Analytics"
+  },
+  {
     "company_name": "MongoDB",
     "board_token": "mongodb",
     "careers_url": "https://job-boards.greenhouse.io/mongodb",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/mongodb/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Database"
   },
   {
@@ -336,6 +848,30 @@
     "category": "SaaS"
   },
   {
+    "company_name": "Netlify",
+    "board_token": "netlify",
+    "careers_url": "https://job-boards.greenhouse.io/netlify",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/netlify/jobs",
+    "india_presence": true,
+    "category": "Cloud Infrastructure"
+  },
+  {
+    "company_name": "New Relic",
+    "board_token": "newrelic",
+    "careers_url": "https://job-boards.greenhouse.io/newrelic",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/newrelic/jobs",
+    "india_presence": true,
+    "category": "Observability"
+  },
+  {
+    "company_name": "Newsela",
+    "board_token": "newsela",
+    "careers_url": "https://job-boards.greenhouse.io/newsela",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/newsela/jobs",
+    "india_presence": true,
+    "category": "EdTech"
+  },
+  {
     "company_name": "Nexla",
     "board_token": "nexla",
     "careers_url": "https://job-boards.greenhouse.io/nexla",
@@ -344,12 +880,28 @@
     "category": "Data & AI"
   },
   {
+    "company_name": "Numerix",
+    "board_token": "numerix",
+    "careers_url": "https://job-boards.greenhouse.io/numerix",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/numerix/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
     "company_name": "Okta",
     "board_token": "okta",
     "careers_url": "https://job-boards.greenhouse.io/okta",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/okta/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Identity Security"
+  },
+  {
+    "company_name": "OKX",
+    "board_token": "okx",
+    "careers_url": "https://job-boards.greenhouse.io/okx",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/okx/jobs",
+    "india_presence": true,
+    "category": "Fintech"
   },
   {
     "company_name": "Oportun",
@@ -368,6 +920,14 @@
     "category": "PropTech"
   },
   {
+    "company_name": "PagerDuty",
+    "board_token": "pagerduty",
+    "careers_url": "https://job-boards.greenhouse.io/pagerduty",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/pagerduty/jobs",
+    "india_presence": true,
+    "category": "Observability"
+  },
+  {
     "company_name": "Particle41",
     "board_token": "particle41llc",
     "careers_url": "https://job-boards.greenhouse.io/particle41llc",
@@ -382,6 +942,30 @@
     "api_url": "https://boards-api.greenhouse.io/v1/boards/payoneer/jobs",
     "india_presence": null,
     "category": "Fintech"
+  },
+  {
+    "company_name": "Pendo",
+    "board_token": "pendo",
+    "careers_url": "https://job-boards.greenhouse.io/pendo",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/pendo/jobs",
+    "india_presence": true,
+    "category": "Product Analytics"
+  },
+  {
+    "company_name": "Pinterest",
+    "board_token": "pinterest",
+    "careers_url": "https://job-boards.greenhouse.io/pinterest",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/pinterest/jobs",
+    "india_presence": true,
+    "category": "Social Media"
+  },
+  {
+    "company_name": "PlanetScale",
+    "board_token": "planetscale",
+    "careers_url": "https://job-boards.greenhouse.io/planetscale",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/planetscale/jobs",
+    "india_presence": true,
+    "category": "Database"
   },
   {
     "company_name": "Point Wild",
@@ -400,6 +984,14 @@
     "category": "Financial Services"
   },
   {
+    "company_name": "Pratham International",
+    "board_token": "prathaminternational",
+    "careers_url": "https://job-boards.greenhouse.io/prathaminternational",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/prathaminternational/jobs",
+    "india_presence": true,
+    "category": "EdTech"
+  },
+  {
     "company_name": "Precision Medicine Group",
     "board_token": "precisionmedicinegroup",
     "careers_url": "https://job-boards.greenhouse.io/precisionmedicinegroup",
@@ -416,12 +1008,28 @@
     "category": "AdTech"
   },
   {
+    "company_name": "Qualtrics",
+    "board_token": "qualtrics",
+    "careers_url": "https://job-boards.greenhouse.io/qualtrics",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/qualtrics/jobs",
+    "india_presence": true,
+    "category": "Experience Management"
+  },
+  {
     "company_name": "Razorpay",
     "board_token": "razorpaysoftwareprivatelimited",
     "careers_url": "https://job-boards.greenhouse.io/razorpaysoftwareprivatelimited",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/razorpaysoftwareprivatelimited/jobs",
     "india_presence": true,
     "category": "Fintech"
+  },
+  {
+    "company_name": "Reddit",
+    "board_token": "reddit",
+    "careers_url": "https://job-boards.greenhouse.io/reddit",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/reddit/jobs",
+    "india_presence": true,
+    "category": "Social Media"
   },
   {
     "company_name": "Redwood Software",
@@ -432,12 +1040,28 @@
     "category": "Automation"
   },
   {
+    "company_name": "Robinhood",
+    "board_token": "robinhood",
+    "careers_url": "https://job-boards.greenhouse.io/robinhood",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/robinhood/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
     "company_name": "Rubrik",
     "board_token": "rubrik",
     "careers_url": "https://job-boards.greenhouse.io/rubrik",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/rubrik/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Samsara",
+    "board_token": "samsara",
+    "careers_url": "https://job-boards.greenhouse.io/samsara",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/samsara/jobs",
+    "india_presence": true,
+    "category": "IoT"
   },
   {
     "company_name": "Sauce Labs",
@@ -452,8 +1076,16 @@
     "board_token": "sentinellabs",
     "careers_url": "https://job-boards.greenhouse.io/sentinellabs",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/sentinellabs/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Cybersecurity"
+  },
+  {
+    "company_name": "Sezzle",
+    "board_token": "sezzle",
+    "careers_url": "https://job-boards.greenhouse.io/sezzle",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/sezzle/jobs",
+    "india_presence": true,
+    "category": "Fintech"
   },
   {
     "company_name": "Skild AI",
@@ -464,6 +1096,14 @@
     "category": "AI Robotics"
   },
   {
+    "company_name": "Slice",
+    "board_token": "slice",
+    "careers_url": "https://job-boards.greenhouse.io/slice",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/slice/jobs",
+    "india_presence": true,
+    "category": "Fintech"
+  },
+  {
     "company_name": "Smartsheet",
     "board_token": "smartsheet",
     "careers_url": "https://job-boards.greenhouse.io/smartsheet",
@@ -472,12 +1112,20 @@
     "category": "SaaS"
   },
   {
-    "company_name": "Speechify",
-    "board_token": "speechify",
-    "careers_url": "https://job-boards.greenhouse.io/speechify",
-    "api_url": "https://boards-api.greenhouse.io/v1/boards/speechify/jobs",
+    "company_name": "Sprout Social",
+    "board_token": "sproutsocial",
+    "careers_url": "https://job-boards.greenhouse.io/sproutsocial",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/sproutsocial/jobs",
     "india_presence": true,
-    "category": "AI"
+    "category": "Social Media SaaS"
+  },
+  {
+    "company_name": "Squarespace",
+    "board_token": "squarespace",
+    "careers_url": "https://job-boards.greenhouse.io/squarespace",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/squarespace/jobs",
+    "india_presence": true,
+    "category": "Website Builder"
   },
   {
     "company_name": "StockX",
@@ -492,7 +1140,7 @@
     "board_token": "stripe",
     "careers_url": "https://job-boards.greenhouse.io/stripe",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/stripe/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Fintech"
   },
   {
@@ -510,6 +1158,22 @@
     "api_url": "https://boards-api.greenhouse.io/v1/boards/superapp/jobs",
     "india_presence": true,
     "category": "Software"
+  },
+  {
+    "company_name": "SurveyMonkey",
+    "board_token": "surveymonkey",
+    "careers_url": "https://job-boards.greenhouse.io/surveymonkey",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/surveymonkey/jobs",
+    "india_presence": true,
+    "category": "Survey SaaS"
+  },
+  {
+    "company_name": "Tailscale",
+    "board_token": "tailscale",
+    "careers_url": "https://job-boards.greenhouse.io/tailscale",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/tailscale/jobs",
+    "india_presence": true,
+    "category": "Networking"
   },
   {
     "company_name": "Tide",
@@ -536,6 +1200,14 @@
     "category": "AI Infrastructure"
   },
   {
+    "company_name": "Trivago",
+    "board_token": "trivago",
+    "careers_url": "https://job-boards.greenhouse.io/trivago",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/trivago/jobs",
+    "india_presence": true,
+    "category": "Travel Tech"
+  },
+  {
     "company_name": "Truveta",
     "board_token": "truveta",
     "careers_url": "https://job-boards.greenhouse.io/truveta",
@@ -552,11 +1224,27 @@
     "category": "Communications SaaS"
   },
   {
+    "company_name": "Twitch",
+    "board_token": "twitch",
+    "careers_url": "https://job-boards.greenhouse.io/twitch",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/twitch/jobs",
+    "india_presence": true,
+    "category": "Streaming"
+  },
+  {
+    "company_name": "Typeform",
+    "board_token": "typeform",
+    "careers_url": "https://job-boards.greenhouse.io/typeform",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/typeform/jobs",
+    "india_presence": true,
+    "category": "Survey SaaS"
+  },
+  {
     "company_name": "Vectra AI",
     "board_token": "vectranetworks",
     "careers_url": "https://job-boards.greenhouse.io/vectranetworks",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/vectranetworks/jobs",
-    "india_presence": null,
+    "india_presence": true,
     "category": "Cybersecurity"
   },
   {
@@ -568,12 +1256,28 @@
     "category": "Data Protection"
   },
   {
+    "company_name": "Vercel",
+    "board_token": "vercel",
+    "careers_url": "https://job-boards.greenhouse.io/vercel",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/vercel/jobs",
+    "india_presence": true,
+    "category": "Cloud Infrastructure"
+  },
+  {
     "company_name": "WIN Home Inspection",
     "board_token": "winhomeinspection",
     "careers_url": "https://job-boards.greenhouse.io/winhomeinspection",
     "api_url": "https://boards-api.greenhouse.io/v1/boards/winhomeinspection/jobs",
     "india_presence": true,
     "category": "PropTech"
+  },
+  {
+    "company_name": "Wise",
+    "board_token": "wise",
+    "careers_url": "https://job-boards.greenhouse.io/wise",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/wise/jobs",
+    "india_presence": true,
+    "category": "Fintech"
   },
   {
     "company_name": "WPP",
@@ -590,6 +1294,14 @@
     "api_url": "https://boards-api.greenhouse.io/v1/boards/zenoti/jobs",
     "india_presence": true,
     "category": "SaaS"
+  },
+  {
+    "company_name": "ZoomInfo",
+    "board_token": "zoominfo",
+    "careers_url": "https://job-boards.greenhouse.io/zoominfo",
+    "api_url": "https://boards-api.greenhouse.io/v1/boards/zoominfo/jobs",
+    "india_presence": true,
+    "category": "Sales Intelligence"
   },
   {
     "company_name": "Zscaler",

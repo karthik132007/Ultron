@@ -82,3 +82,13 @@ class BrowserInputRequest(BaseModel):
     delta_y: float = 0.0
     key: str | None = None
     text: str | None = None
+
+
+class ConfigFileWriteRequest(BaseModel):
+    content: Any
+
+
+class FetchingRunRequest(BaseModel):
+    sources: list[str] | None = None
+    save_to_db: bool = True
+    include_jobs: bool = False
