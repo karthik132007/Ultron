@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .connection import SessionLocal
 from .models import ApplicationDB, JobDB
@@ -69,3 +69,15 @@ def get_applications_for_job(
     offset: int = 0
 ) -> list[dict]:
     return get_applications(job_id=job_id, limit=limit, offset=offset)
+
+
+def count_jobs() -> int:
+    with SessionLocal() as session:
+        return int(session.scalar(select(func.count()).select_from(JobDB)) or 0)
+
+
+def count_applications() -> int:
+    with SessionLocal() as session:
+        return int(
+            session.scalar(select(func.count()).select_from(ApplicationDB)) or 0
+        )

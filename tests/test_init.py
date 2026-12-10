@@ -35,6 +35,22 @@ def test_init_merges_missing_preferences_without_replacing_user_values(tmp_path,
     assert preferences["browser"] == {"headless": False}
 
 
+def test_tectonic_install_reuses_configured_compiler(tmp_path, monkeypatch):
+    compiler = tmp_path / "tectonic"
+    compiler.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    compiler.chmod(0o755)
+    install_dir = tmp_path / "bin"
+
+    def unexpected_download():
+        raise AssertionError("the configured compiler should be reused")
+
+    monkeypatch.setenv("ULTRON_LATEX_COMPILER", str(compiler))
+    monkeypatch.setattr(init, "_latest_tectonic_release", unexpected_download)
+
+    assert init.install_tectonic(install_dir) == compiler
+    assert not install_dir.exists()
+
+
 def test_tectonic_asset_selection_prefers_linux_musl_and_supports_macos(monkeypatch):
     assets = [
         {"name": "tectonic-x86_64-unknown-linux-gnu.tar.gz"},

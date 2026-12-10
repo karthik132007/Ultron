@@ -29,6 +29,7 @@ from playwright.async_api import (
     TimeoutError as PlaywrightTimeoutError,
 )
 
+from .challenges import detect_bot_challenge
 from .errors import (
     BrowserActionError,
     ElementNotFoundError,
@@ -245,6 +246,24 @@ class BrowserActions:
             result["warning"] = (
                 "Page redirected outside the whitelist; inspect it before continuing."
             )
+        return await self._include_bot_challenge(page, result)
+
+    @staticmethod
+    async def _include_bot_challenge(page: Page, result: dict[str, Any]) -> dict[str, Any]:
+        try:
+            title = await page.title()
+            html_snippet = (await page.content())[:120_000]
+            frame_urls = [frame.url for frame in page.frames]
+        except PlaywrightError:
+            return result
+        challenge = detect_bot_challenge(
+            title=title,
+            url=page.url,
+            html_snippet=html_snippet,
+            frame_urls=frame_urls,
+        )
+        if challenge:
+            result["bot_challenge"] = {"detected": True, **challenge}
         return result
 
     async def go_back(
@@ -388,7 +407,7 @@ class BrowserActions:
         if tabs_after != tabs_before:
             result["tab_opened"] = tabs_after > tabs_before
             result["tabs"] = await self.manager.list_tabs()
-        return result
+        return await self._include_bot_challenge(page, result)
 
     async def fill(
         self,

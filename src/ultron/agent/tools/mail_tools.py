@@ -2,7 +2,11 @@ from langchain.tools import tool
 
 from ultron.backend.models import Attachment
 from ultron.core_engine.mail_engine.auth import get_accounts
-from ultron.core_engine.mail_engine.main import get_email_body, get_fresh_n, send_mail as send_mail_engine
+from ultron.core_engine.mail_engine.main import (
+    get_email_body as get_email_body_engine,
+    get_fresh_n,
+    send_mail as send_mail_engine,
+)
 
 
 async def _get_default_account() -> dict:
@@ -21,10 +25,18 @@ async def fetch_new_mails(folder_id: str, n: int = 10):
     "get_email_body",
     description="Get the full body of an email using the folder_id and message_id returned by fetch_new_N_mails"
 )
-async def get_email_body(folder_id: str, message_id: str):
+async def get_email_body_tool(folder_id: str, message_id: str):
     """Fetch the content of a single email."""
     account = await _get_default_account()
-    return await get_email_body(account_id=account["accountId"], message_id=message_id, folder_id=folder_id)
+    return await get_email_body_engine(
+        account_id=account["accountId"],
+        message_id=message_id,
+        folder_id=folder_id,
+    )
+
+
+# Backwards-compatible alias for callers that used the old name.
+get_email_body = get_email_body_tool
 
 
 

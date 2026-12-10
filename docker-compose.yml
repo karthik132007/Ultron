@@ -1,0 +1,22 @@
+services:
+  ultron:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ULTRON_API_HOST: 0.0.0.0
+      ULTRON_API_PORT: 8000
+      ULTRON_BROWSER_HEADLESS: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ultron-data:/root/.ultron
+    shm_size: 1gb
+    init: true
+    command: ["api"]
+
+volumes:
+  ultron-data:

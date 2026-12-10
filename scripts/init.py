@@ -252,6 +252,13 @@ def _warm_up_tectonic(binary: Path):
 
 
 def install_tectonic(bin_dir: Path | str | None = None) -> Path | None:
+    configured_compiler = os.getenv("ULTRON_LATEX_COMPILER")
+    if configured_compiler:
+        configured_path = Path(configured_compiler).expanduser()
+        if configured_path.is_file() and os.access(configured_path, os.X_OK):
+            print(f"Using configured LaTeX compiler: {configured_path}")
+            return configured_path
+
     binary_directory = Path(bin_dir) if bin_dir is not None else ULTRON_HOME / "bin"
     binary = binary_directory / "tectonic"
     if binary.is_file() and os.access(binary, os.X_OK):
