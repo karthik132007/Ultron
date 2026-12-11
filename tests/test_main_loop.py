@@ -406,3 +406,38 @@ def test_run_main_loop_processes_sites_before_greenhouse_jobs(db, monkeypatch):
     assert "Greenhouse job already stored" in order[2]
     assert configs == [{"callbacks": callbacks}] * 3
     assert result["final_flush"]["pending"] == 0
+
+
+def test_run_main_loop_uses_cached_jobs_and_keeps_browser_discovery(db, monkeypatch):
+    seen_prompts = []
+    discovery_url = "https://www.wellfound.com/"
+
+    class FakeAgent:
+        async def ainvoke(self, payload, config=None):
+            seen_prompts.append(payload["messages"][0]["content"])
+            return {"ok": True}
+
+    async def fail_if_feed_fetch_runs():
+        raise AssertionError("agent loop must not fetch ATS feeds")
+
+    monkeypatch.setattr(main_loop, "discover_greenhouse_jobs", fail_if_feed_fetch_runs)
+    monkeypatch.setattr(main_loop, "count_jobs", lambda **kwargs: 12)
+    monkeypatch.setattr(main_loop, "discovery_sites", lambda: [discovery_url])
+    monkeypatch.setattr(main_loop, "get_jobs", lambda **kwargs: [])
+
+    result = asyncio.run(
+        main_loop.run_main_loop(
+            agent_instance=FakeAgent(),
+            queue=ApplicationQueue(),
+            browser_closer=lambda: None,
+        )
+    )
+
+    assert result["discovery"] == {
+        "source": "database",
+        "cached": 12,
+        "fetched": 0,
+        "saved": 0,
+    }
+    assert len(result["sites"]) == 1
+    assert discovery_url in seen_prompts[0]

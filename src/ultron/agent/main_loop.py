@@ -22,7 +22,7 @@ from ultron.core_engine.fetching_engine import (
 )
 from ultron.core_engine.processing_engine.main import process_jobs
 from ultron.db.create import add_job_to_db
-from ultron.db.read import get_job_by_url, get_jobs
+from ultron.db.read import count_jobs, get_job_by_url, get_jobs
 
 ATS_DOMAINS = {
     "greenhouse.io",
@@ -134,7 +134,12 @@ async def run_main_loop(
 
     try:
         try:
-            result["discovery"] = await discover_greenhouse_jobs()
+            result["discovery"] = {
+                "source": "database",
+                "cached": count_jobs(status="discovered"),
+                "fetched": 0,
+                "saved": 0,
+            }
         except Exception as error:
             result["discovery"] = {"error": str(error)}
             result["errors"].append({"phase": "discovery", "error": str(error)})
