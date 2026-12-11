@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -92,3 +92,77 @@ def test_application_tools_handle_missing_job_and_reads(db):
 def test_update_tools_reject_empty_updates(db):
     assert "no fields" in db_tools.update_job_in_db.invoke({"job_id": 404})
     assert "no fields" in db_tools.update_application_in_db.invoke({"application_id": 404})
+
+
+def test_query_database_reads_joined_records_and_rejects_writes(tmp_path, monkeypatch):
+    database_path = tmp_path / "agent.db"
+    engine = create_engine(f"sqlite:///{database_path}")
+    connection.Base.metadata.create_all(engine)
+    with engine.begin() as session:
+        session.execute(
+            text(
+                "INSERT INTO jobs "
+                "(title, company, job_description, location, job_url, job_source, status) "
+                "VALUES ('Software Intern', 'Example Corp', 'Build software', 'Remote', "
+                "'https://example.test/intern', 'example', 'discovered')"
+            )
+        )
+        session.execute(
+            text(
+                "INSERT INTO applications (job_id, status, resume_modified) "
+                "VALUES (1, 'Applied', 0)"
+            )
+        )
+    engine.dispose()
+    monkeypatch.setattr(db_tools, "DB_PATH", database_path)
+
+    result = db_tools.query_database.invoke({
+        "sql": (
+            "SELECT j.title, a.status FROM jobs AS j "
+            "JOIN applications AS a ON a.job_id = j.id "
+            "WHERE lower(j.title) LIKE '%intern%' LIMIT 20"
+        )
+    })
+
+    assert result == {
+        "columns": ["title", "status"],
+        "rows": [["Software Intern", "Applied"]],
+        "row_count": 1,
+        "truncated": False,
+    }
+
+    rejected = db_tools.query_database.invoke({"sql": "DELETE FROM jobs"})
+    expected_error = (
+        "SQL may only read the jobs and applications tables; "
+        "writes and schema changes are not allowed."
+    )
+    assert rejected == {"error": expected_error}
+    assert db_tools.query_database.invoke({
+        "sql": "SELECT name FROM sqlite_schema"
+    }) == {"error": expected_error}
+    assert db_tools.query_database.invoke({"sql": "SELECT COUNT(*) FROM jobs"})["rows"] == [[1]]
+
+
+def test_query_database_caps_rows_and_rejects_multiple_statements(tmp_path, monkeypatch):
+    database_path = tmp_path / "agent.db"
+    engine = create_engine(f"sqlite:///{database_path}")
+    connection.Base.metadata.create_all(engine)
+    with engine.begin() as session:
+        session.execute(
+            text(
+                "WITH RECURSIVE seq(value) AS ("
+                "SELECT 1 UNION ALL SELECT value + 1 FROM seq WHERE value < 105"
+                ") INSERT INTO jobs (title, status) "
+                "SELECT 'Role ' || value, 'discovered' FROM seq"
+            )
+        )
+    engine.dispose()
+    monkeypatch.setattr(db_tools, "DB_PATH", database_path)
+
+    result = db_tools.query_database.invoke({"sql": "SELECT id, title FROM jobs"})
+
+    assert result["row_count"] == 100
+    assert result["truncated"] is True
+    assert "error" in db_tools.query_database.invoke({
+        "sql": "SELECT 1; SELECT 2"
+    })

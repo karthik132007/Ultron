@@ -1,8 +1,11 @@
 from datetime import datetime
+import sqlite3
+import time
 
 from langchain.tools import tool
 
 from ultron.backend.models import Application, Job
+from ultron.db.connection import DB_PATH
 from ultron.db.create import add_application_to_db, add_job_to_db
 from ultron.db.delete import delete_application, delete_job
 from ultron.db.read import (
@@ -14,6 +17,16 @@ from ultron.db.read import (
 )
 from ultron.db.update import update_application, update_job
 
+MAX_SQL_LENGTH = 10_000
+MAX_QUERY_SECONDS = 5
+MAX_RESULT_ROWS = 100
+_READ_ONLY_ACTIONS = {
+    sqlite3.SQLITE_SELECT,
+    sqlite3.SQLITE_FUNCTION,
+    sqlite3.SQLITE_RECURSIVE,
+}
+_READABLE_TABLES = {"jobs", "applications"}
+
 
 def _serialize(value):
     if isinstance(value, datetime):
@@ -23,6 +36,85 @@ def _serialize(value):
     if isinstance(value, list):
         return [_serialize(item) for item in value]
     return value
+
+
+@tool(
+    "query_database",
+    description=(
+        "Run one read-only SQLite SELECT query against the jobs and applications database. "
+        "Results are capped at 100 rows; writes and schema changes are rejected."
+    ),
+)
+def query_database(sql: str) -> dict:
+    """Run a bounded, read-only SQL query and return column names and rows."""
+    statement = sql.strip()
+    if not statement:
+        return {"error": "SQL query must not be empty."}
+    if len(statement) > MAX_SQL_LENGTH:
+        return {"error": f"SQL query exceeds the {MAX_SQL_LENGTH}-character limit."}
+
+    denied = [False]
+    timed_out = [False]
+    deadline = time.monotonic() + MAX_QUERY_SECONDS
+    connection: sqlite3.Connection | None = None
+
+    def authorize(
+        action: int,
+        arg1: str | None,
+        arg2: str | None,
+        database_name: str | None,
+        trigger_name: str | None,
+    ) -> int:
+        del arg2, database_name, trigger_name
+        if action in _READ_ONLY_ACTIONS or (
+            action == sqlite3.SQLITE_READ and arg1 in _READABLE_TABLES
+        ):
+            return sqlite3.SQLITE_OK
+        denied[0] = True
+        return sqlite3.SQLITE_DENY
+
+    def interrupt_if_overdue() -> int:
+        if time.monotonic() >= deadline:
+            timed_out[0] = True
+            return 1
+        return 0
+
+    try:
+        database_uri = f"{DB_PATH.resolve().as_uri()}?mode=ro"
+        connection = sqlite3.connect(database_uri, uri=True, timeout=1)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA query_only = ON")
+        connection.set_authorizer(authorize)
+        connection.set_progress_handler(interrupt_if_overdue, 1000)
+
+        cursor = connection.execute(statement)
+        rows = cursor.fetchmany(MAX_RESULT_ROWS + 1)
+        truncated = len(rows) > MAX_RESULT_ROWS
+        rows = rows[:MAX_RESULT_ROWS]
+        columns = [column[0] for column in cursor.description or ()]
+        return {
+            "columns": columns,
+            "rows": [
+                [_serialize(value) for value in row]
+                for row in rows
+            ],
+            "row_count": len(rows),
+            "truncated": truncated,
+        }
+    except sqlite3.Error as error:
+        if timed_out[0]:
+            return {"error": f"SQL query exceeded the {MAX_QUERY_SECONDS}-second time limit."}
+        if denied[0]:
+            return {
+                "error": (
+                    "SQL may only read the jobs and applications tables; "
+                    "writes and schema changes are not allowed."
+                )
+            }
+        return {"error": f"SQL query failed: {error}"}
+    finally:
+        if connection is not None:
+            connection.close()
 
 
 @tool("save_job_to_db", description="Save a job listing to the database")
@@ -189,6 +281,7 @@ def delete_application_from_db(application_id: int) -> str:
 
 
 db_tools = [
+    query_database,
     save_job_to_db,
     save_application_to_db,
     get_job_from_db,
@@ -203,6 +296,7 @@ db_tools = [
 ]
 
 db_read_tools = [
+    query_database,
     get_job_from_db,
     get_job_by_url_from_db,
     list_jobs_from_db,

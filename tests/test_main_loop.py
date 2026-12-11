@@ -265,6 +265,10 @@ def test_main_system_prompt_matches_available_tools_and_limits():
     assert "browser_snapshot" in prompt
     assert "get_greenhouse_listings" in prompt
     assert "get_job_by_url_from_db" in prompt
+    assert "query_database" in prompt
+    assert "CREATE TABLE IF NOT EXISTS jobs" in prompt
+    assert "CREATE TABLE IF NOT EXISTS applications" in prompt
+    assert "LIKE '%intern%'" in prompt
     assert "There is no auto-apply configuration" in prompt
     assert "cannot hold application evidence, tailored files, or follow-up dates" in prompt
     assert "designated mail_engine channel" not in prompt
@@ -276,6 +280,9 @@ def test_loop_prompts_render_and_explain_queue_and_discovery_rules():
     greenhouse_prompt = get_greenhouse_job_prompt({"id": 42, "title": "Engineer"})
 
     assert "queue_application_record" in system_prompt
+    assert "query_database" in system_prompt
+    assert "CREATE TABLE IF NOT EXISTS jobs" in system_prompt
+    assert "CREATE TABLE IF NOT EXISTS applications" in system_prompt
     assert "needs_review" in system_prompt
     assert "reason is logged but not saved" in system_prompt
     assert "status is compiled" in system_prompt
