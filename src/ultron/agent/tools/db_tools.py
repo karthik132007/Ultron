@@ -1,7 +1,11 @@
 from datetime import datetime
 import sqlite3
 import time
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from functools import wraps
+from typing import Any
 
+from langchain_core.tools import StructuredTool
 from langchain.tools import tool
 
 from ultron.backend.models import Application, Job
@@ -20,6 +24,39 @@ from ultron.db.update import update_application, update_job
 MAX_SQL_LENGTH = 10_000
 MAX_QUERY_SECONDS = 5
 MAX_RESULT_ROWS = 100
+TOOL_TIMEOUT_SECONDS = 20
+
+_DB_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="ultron-db-tool")
+
+
+def _timeout_message(name: str) -> str:
+    return (
+        f"Database operation {name} did not finish within "
+        f"{TOOL_TIMEOUT_SECONDS} seconds. It may be waiting on a database lock; "
+        "retry with a narrower query."
+    )
+
+
+def _bounded_tool(db_tool: StructuredTool) -> StructuredTool:
+    """Run a synchronous database tool in a worker with a hard deadline.
+
+    A worker thread that ignores cancellation cannot keep the model call
+    waiting; the tool returns a timeout message and the run can continue.
+    """
+    func = db_tool.func
+
+    @wraps(func)
+    def bounded(*args: Any, **kwargs: Any) -> Any:
+        future = _DB_EXECUTOR.submit(func, *args, **kwargs)
+        try:
+            return future.result(timeout=TOOL_TIMEOUT_SECONDS)
+        except FutureTimeout:
+            future.cancel()
+            return _timeout_message(db_tool.name)
+
+    return db_tool.model_copy(update={"func": bounded})
+
+
 _READ_ONLY_ACTIONS = {
     sqlite3.SQLITE_SELECT,
     sqlite3.SQLITE_FUNCTION,
@@ -281,25 +318,31 @@ def delete_application_from_db(application_id: int) -> str:
 
 
 db_tools = [
-    query_database,
-    save_job_to_db,
-    save_application_to_db,
-    get_job_from_db,
-    get_job_by_url_from_db,
-    list_jobs_from_db,
-    get_application_from_db,
-    list_applications_from_db,
-    update_job_in_db,
-    update_application_in_db,
-    delete_job_from_db,
-    delete_application_from_db
+    _bounded_tool(tool_definition)
+    for tool_definition in (
+        query_database,
+        save_job_to_db,
+        save_application_to_db,
+        get_job_from_db,
+        get_job_by_url_from_db,
+        list_jobs_from_db,
+        get_application_from_db,
+        list_applications_from_db,
+        update_job_in_db,
+        update_application_in_db,
+        delete_job_from_db,
+        delete_application_from_db,
+    )
 ]
 
 db_read_tools = [
-    query_database,
-    get_job_from_db,
-    get_job_by_url_from_db,
-    list_jobs_from_db,
-    get_application_from_db,
-    list_applications_from_db,
+    _bounded_tool(tool_definition)
+    for tool_definition in (
+        query_database,
+        get_job_from_db,
+        get_job_by_url_from_db,
+        list_jobs_from_db,
+        get_application_from_db,
+        list_applications_from_db,
+    )
 ]

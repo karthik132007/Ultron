@@ -1,3 +1,5 @@
+import time
+
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -141,6 +143,22 @@ def test_query_database_reads_joined_records_and_rejects_writes(tmp_path, monkey
         "sql": "SELECT name FROM sqlite_schema"
     }) == {"error": expected_error}
     assert db_tools.query_database.invoke({"sql": "SELECT COUNT(*) FROM jobs"})["rows"] == [[1]]
+
+
+def test_database_tools_time_out_instead_of_blocking_the_agent(monkeypatch):
+    def stuck_read(*_args, **_kwargs):
+        time.sleep(0.5)
+        return []
+
+    monkeypatch.setattr(db_tools, "TOOL_TIMEOUT_SECONDS", 0.05)
+    monkeypatch.setattr(db_tools, "get_jobs", stuck_read)
+    bounded = db_tools._bounded_tool(db_tools.list_jobs_from_db)
+
+    started = time.monotonic()
+    result = bounded.invoke({})
+
+    assert time.monotonic() - started < 0.5
+    assert "list_jobs_from_db did not finish within" in result
 
 
 def test_query_database_caps_rows_and_rejects_multiple_statements(tmp_path, monkeypatch):
