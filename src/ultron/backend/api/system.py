@@ -7,17 +7,19 @@ import os
 import platform
 import sys
 import time
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from ultron.agent.tools import browser_tools
 from ultron.db import read as db_read
 from ultron.db.connection import DB_PATH
 
 from ..agent_controller import agent_controller
+from ..logging_config import LOG_BACKUP_COUNT, get_agent_log_path
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -89,6 +91,44 @@ def _write_preferences(data: dict[str, Any]) -> None:
 async def system_health() -> dict:
     """Liveness probe."""
     return {"status": "ok", "time": _iso_now()}
+
+
+@router.get("/logs")
+def system_logs(
+    limit: int = Query(default=200, ge=1, le=1000),
+) -> dict[str, Any]:
+    """Return recent sanitized agent activity events from the persistent log."""
+    log_path = get_agent_log_path()
+    entries: deque[dict[str, Any]] = deque(maxlen=limit)
+    paths = [
+        Path(f"{log_path}.{index}")
+        for index in range(LOG_BACKUP_COUNT, 0, -1)
+    ] + [log_path]
+    try:
+        for source in paths:
+            if not source.is_file():
+                continue
+            with source.open(encoding="utf-8") as log_file:
+                for line in log_file:
+                    try:
+                        entry = json.loads(line)
+                    except json.JSONDecodeError as exc:
+                        raise HTTPException(
+                            status_code=500,
+                            detail="Agent activity log contains invalid JSON",
+                        ) from exc
+                    if not isinstance(entry, dict):
+                        raise HTTPException(
+                            status_code=500,
+                            detail="Agent activity log contains an invalid entry",
+                        )
+                    entries.append(entry)
+    except OSError as exc:
+        raise HTTPException(
+            status_code=500, detail=f"Could not read agent activity log: {exc}"
+        ) from exc
+
+    return {"file": "logs/agent.jsonl", "entries": list(entries)}
 
 
 @router.get("/status")

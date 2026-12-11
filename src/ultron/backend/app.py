@@ -28,21 +28,29 @@ from .api.main import router as api_router  # noqa: E402
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     from .agent_controller import agent_controller
+    from .logging_config import (
+        close_agent_activity_logging,
+        configure_agent_activity_logging,
+    )
 
-    if os.getenv("ULTRON_AUTOSTART_AGENT", "").strip().lower() in {
-        "1",
-        "true",
-        "yes",
-        "on",
-    }:
-        agent_controller.start_loop()
-
-    yield
-
+    configure_agent_activity_logging()
     try:
-        await agent_controller.stop(close_browser=True)
-    except Exception:  # noqa: BLE001 - best effort shutdown
-        pass
+        if os.getenv("ULTRON_AUTOSTART_AGENT", "").strip().lower() in {
+            "1",
+            "true",
+            "yes",
+            "on",
+        }:
+            agent_controller.start_loop()
+
+        yield
+    finally:
+        try:
+            await agent_controller.stop(close_browser=True)
+        except Exception:  # noqa: BLE001 - best effort shutdown
+            pass
+        finally:
+            close_agent_activity_logging()
 
 
 app = FastAPI(

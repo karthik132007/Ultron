@@ -15,6 +15,8 @@ from uuid import UUID
 from langchain_core.callbacks import AsyncCallbackHandler
 from ultron.agent import main_loop
 
+from .logging_config import record_agent_event
+
 MAX_AGENT_EVENTS = 100
 
 
@@ -180,11 +182,13 @@ class AgentController:
         self._record_event("run_started", f"{mode.title()} run started")
 
     def _record_event(self, event_type: str, message: str) -> None:
-        self._events.append({
+        event = {
             "timestamp": _iso(_utcnow()) or "",
             "type": event_type,
             "message": message,
-        })
+        }
+        self._events.append(event)
+        record_agent_event(event)
         if len(self._events) > MAX_AGENT_EVENTS:
             del self._events[:-MAX_AGENT_EVENTS]
 

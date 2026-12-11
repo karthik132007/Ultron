@@ -19,7 +19,8 @@ Interactive docs are at `http://127.0.0.1:8000/docs`.
 Main endpoint groups:
 
 - `/agent` — run/start the discovery loop, run a prompt, inspect status, stop/reset.
-- `/system` — health, aggregate status, paths/versions, preferences.
+- `/system` — health, aggregate status, paths/versions, preferences, and recent
+  agent logs (`GET /system/logs`).
 - `/db` — jobs and applications CRUD, queue status/flush, table counts.
 - `/browser` — start/stop/restart, status, snapshot, tabs, generic actions,
   PNG screenshot, MJPEG stream, WebSocket live view, and browser provider
@@ -43,6 +44,11 @@ The dashboard can read `/browser/status` for verification or sign-in
 interventions. Viewport JPEG clients with matching quality settings share a CDP
 screencast on `/browser/live`. See the [browser architecture and authentication
 guide](src/ultron/browser/README.md).
+
+Sanitized agent lifecycle and tool progress events are appended to
+`~/.ultron/logs/agent.jsonl`, rotated at 2 MiB with three backups, and available
+from the dashboard's **System & Logs** page. Prompts, tool inputs, and tool
+outputs are not written to this activity log.
 
 ## Docker
 

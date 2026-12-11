@@ -14,6 +14,7 @@ from sqlalchemy.pool import StaticPool
 from ultron.agent import main_loop
 from ultron.agent.tools import browser_tools
 from ultron.backend import agent_controller as controller_module
+from ultron.backend import logging_config
 from ultron.backend.api import browser as browser_api
 from ultron.backend.api import config as config_api
 from ultron.backend.api import fetching as fetching_api
@@ -26,7 +27,10 @@ from ultron.db import connection, create, delete, read, update
 
 
 @pytest.fixture
-def client(db):
+def client(db, monkeypatch, tmp_path):
+    log_path = tmp_path / "ultron" / "logs" / "agent.jsonl"
+    monkeypatch.setattr(logging_config, "get_agent_log_path", lambda: log_path)
+    monkeypatch.setattr(system_api, "get_agent_log_path", lambda: log_path)
     with TestClient(app) as test_client:
         yield test_client
 
@@ -65,6 +69,22 @@ def test_health_and_system_status(client):
     info = client.get("/system/info").json()
     assert info["name"] == "Ultron"
     assert info["database_path"].endswith("db.db")
+
+
+def test_system_logs_returns_recent_persisted_agent_events(client):
+    controller = controller_module.AgentController()
+    controller._begin("prompt", {"prompt": "not written to the log"})
+
+    response = client.get("/system/logs?limit=1")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["file"] == "logs/agent.jsonl"
+    assert len(payload["entries"]) == 1
+    assert payload["entries"][0]["type"] == "run_started"
+    assert payload["entries"][0]["message"] == "Prompt run started"
+    log_contents = logging_config.get_agent_log_path().read_text(encoding="utf-8")
+    assert "not written" not in log_contents
 
 
 def test_agent_autostart_is_off_by_default(monkeypatch):
