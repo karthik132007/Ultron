@@ -28,6 +28,12 @@ Main endpoint groups:
   files are stored in `~/.ultron/data/resumes/original/` and are available to
   the facts engine.
 
+Long-running agent tasks summarize older conversation history in a separate
+model call at approximately 700,000 tokens, then retain a recent window of
+approximately 128,000 tokens. The bounded summary input carries forward the
+original task and recent history without sending the entire run history on
+every model request.
+
 `POST /browser/takeover` stops the agent but leaves its browser open. You can
 then inspect `/browser/screenshot` (or `/browser/stream`) and drive the same tab
 with `/browser/click`, `/browser/fill`, `/browser/type`, `/browser/press`,
@@ -51,12 +57,16 @@ curl http://127.0.0.1:8000/health
 Docker Compose passes variables from `.env` when that file exists. By default,
 the container's `/root/.ultron` is bind-mounted to the server user's
 `~/.ultron`, so resumes and other app data are directly visible on the host.
-Set `ULTRON_DATA_DIR` in `.env` to use a different host directory. The image includes Python
-3.13, Playwright Chromium, and Chrome for Testing, so the browser provider can
-be changed at runtime from the dashboard. Chrome runs with modern headless mode
-and no published debugging port. Set `CHROME_FOR_TESTING_VERSION` to pin Chrome
-for Testing, or `CHROME_PROVIDER=playwright` to select Playwright Chromium as
-the initial provider.
+Set `ULTRON_DATA_DIR` in `.env` to use a different host directory. When running
+Compose with `sudo`, preserve the invoking user's home with
+`sudo env HOME="$HOME" docker compose ...`; bare `sudo docker compose` resolves
+`${HOME}` as `/root` and can mount a separate, empty database directory. The
+image includes Python 3.13, Playwright Chromium, and Chrome for Testing, so the
+browser provider can be changed at runtime from the dashboard. Chrome runs with
+modern headless mode and no published debugging port. Set
+`CHROME_FOR_TESTING_VERSION` to pin Chrome for Testing, or
+`CHROME_PROVIDER=playwright` to select Playwright Chromium as the initial
+provider.
 
 To migrate data from an earlier release's Docker-managed `ultron-data` volume,
 run these commands before recreating the service with this Compose file. The

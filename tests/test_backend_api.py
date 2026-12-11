@@ -1,7 +1,9 @@
 import asyncio
 import json
+import sys
 import threading
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
@@ -196,6 +198,7 @@ def test_agent_run_status_and_stop(client, monkeypatch):
     status = client.get("/agent/status").json()
     assert status["running"] is True
     assert status["state"] == "running"
+    assert status["events"][0]["message"] == "Loop run started"
 
     conflict = client.post("/agent/run", json={})
     assert conflict.status_code == 409
@@ -208,6 +211,38 @@ def test_agent_run_status_and_stop(client, monkeypatch):
     reset = client.post("/agent/reset")
     assert reset.status_code == 200
     assert reset.json()["state"] == "idle"
+
+
+def test_prompt_run_exposes_tool_progress_without_tool_data(monkeypatch):
+    run_id = uuid4()
+
+    class FakeAgent:
+        async def ainvoke(self, payload, *, config):
+            assert payload["messages"][0]["content"] == "private prompt content"
+            handler = config["callbacks"][0]
+            await handler.on_tool_start(
+                {"name": "get_job_listings"},
+                "private tool input",
+                run_id=run_id,
+            )
+            await handler.on_tool_end("private tool output", run_id=run_id)
+            return {"ok": True}
+
+    fake_agent_module = ModuleType("ultron.agent.agent")
+    setattr(fake_agent_module, "agent", FakeAgent())
+    monkeypatch.setitem(sys.modules, "ultron.agent.agent", fake_agent_module)
+    controller = controller_module.AgentController()
+    controller._begin("prompt", {"prompt": "private prompt content"})
+    asyncio.run(controller._run_prompt("private prompt content", False))
+    events = controller.status()["events"]
+
+    assert [event["message"] for event in events] == [
+        "Prompt run started",
+        "Tool started: get_job_listings",
+        "Tool completed: get_job_listings",
+        "Agent run completed",
+    ]
+    assert "private" not in repr(events)
 
 
 class FakeToolbox:

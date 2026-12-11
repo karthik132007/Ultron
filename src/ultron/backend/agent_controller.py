@@ -10,8 +10,12 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 from typing import Any
+from uuid import UUID
 
+from langchain_core.callbacks import AsyncCallbackHandler
 from ultron.agent import main_loop
+
+MAX_AGENT_EVENTS = 100
 
 
 class AgentBusyError(RuntimeError):
@@ -63,6 +67,89 @@ async def _close_browser() -> None:
     await close_browser()
 
 
+class AgentProgressHandler(AsyncCallbackHandler):
+    """Record sanitized model and tool lifecycle events for the dashboard."""
+
+    def __init__(self, controller: AgentController) -> None:
+        self._controller = controller
+        self._tool_names: dict[UUID, str] = {}
+
+    async def on_llm_start(
+        self,
+        serialized: dict[str, Any],
+        prompts: list[str],
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        self._controller._record_event("model_started", "Model request started")
+
+    async def on_chat_model_start(
+        self,
+        serialized: dict[str, Any],
+        messages: list[list[Any]],
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        self._controller._record_event("model_started", "Model request started")
+
+    async def on_llm_end(
+        self,
+        response: Any,
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        self._controller._record_event("model_completed", "Model response received")
+
+    async def on_llm_error(
+        self,
+        error: BaseException,
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        self._controller._record_event(
+            "model_failed", f"Model request failed ({type(error).__name__})"
+        )
+
+    async def on_tool_start(
+        self,
+        serialized: dict[str, Any],
+        input_str: str,
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        name = serialized.get("name")
+        tool_name = name if isinstance(name, str) and name else "tool"
+        self._tool_names[run_id] = tool_name
+        self._controller._record_event("tool_started", f"Tool started: {tool_name}")
+
+    async def on_tool_end(
+        self,
+        output: Any,
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        tool_name = self._tool_names.pop(run_id, "tool")
+        self._controller._record_event("tool_completed", f"Tool completed: {tool_name}")
+
+    async def on_tool_error(
+        self,
+        error: BaseException,
+        *,
+        run_id: UUID,
+        **kwargs: Any,
+    ) -> None:
+        tool_name = self._tool_names.pop(run_id, "tool")
+        self._controller._record_event(
+            "tool_failed", f"Tool failed: {tool_name} ({type(error).__name__})"
+        )
+
+
 class AgentController:
     """Start, observe and stop the agent in the background."""
 
@@ -75,6 +162,7 @@ class AgentController:
         self._finished_at: datetime | None = None
         self._result: Any = None
         self._error: str | None = None
+        self._events: list[dict[str, str]] = []
 
     @property
     def running(self) -> bool:
@@ -88,6 +176,17 @@ class AgentController:
         self._finished_at = None
         self._result = None
         self._error = None
+        self._events = []
+        self._record_event("run_started", f"{mode.title()} run started")
+
+    def _record_event(self, event_type: str, message: str) -> None:
+        self._events.append({
+            "timestamp": _iso(_utcnow()) or "",
+            "type": event_type,
+            "message": message,
+        })
+        if len(self._events) > MAX_AGENT_EVENTS:
+            del self._events[:-MAX_AGENT_EVENTS]
 
     def _ensure_idle(self) -> None:
         if self.running:
@@ -145,18 +244,24 @@ class AgentController:
             result = await main_loop.run_main_loop(
                 sites=sites,
                 limit=limit,
+                callbacks=[AgentProgressHandler(self)],
                 browser_closer=(
                     _close_browser if close_browser_on_finish else _keep_browser_open
                 ),
             )
             self._result = _json_safe(result)
             self._state = "completed"
+            self._record_event("run_completed", "Agent run completed")
         except asyncio.CancelledError:
             self._state = "cancelled"
+            self._record_event("run_cancelled", "Agent run cancelled")
             raise
         except Exception as exc:  # noqa: BLE001 - surfaced through the API
             self._state = "failed"
             self._error = f"{type(exc).__name__}: {exc}"
+            self._record_event(
+                "run_failed", f"Agent run failed ({type(exc).__name__})"
+            )
         finally:
             self._finished_at = _utcnow()
 
@@ -165,22 +270,32 @@ class AgentController:
             from ultron.agent.agent import agent
 
             response = await agent.ainvoke(
-                {"messages": [{"role": "user", "content": prompt}]}
+                {"messages": [{"role": "user", "content": prompt}]},
+                config={"callbacks": [AgentProgressHandler(self)]},
             )
             self._result = _json_safe(response)
             self._state = "completed"
+            self._record_event("run_completed", "Agent run completed")
         except asyncio.CancelledError:
             self._state = "cancelled"
+            self._record_event("run_cancelled", "Agent run cancelled")
             raise
         except Exception as exc:  # noqa: BLE001 - surfaced through the API
             self._state = "failed"
             self._error = f"{type(exc).__name__}: {exc}"
+            self._record_event(
+                "run_failed", f"Agent run failed ({type(exc).__name__})"
+            )
         finally:
             if close_browser_on_finish:
                 try:
                     await _close_browser()
                 except Exception as exc:  # noqa: BLE001 - best effort cleanup
                     self._error = f"{type(exc).__name__}: {exc}"
+                    self._record_event(
+                        "browser_cleanup_failed",
+                        f"Browser cleanup failed ({type(exc).__name__})",
+                    )
             self._finished_at = _utcnow()
 
     async def stop(self, *, close_browser: bool = False) -> dict[str, Any]:
@@ -216,6 +331,7 @@ class AgentController:
         self._finished_at = None
         self._result = None
         self._error = None
+        self._events = []
         return self.status()
 
     def status(self) -> dict[str, Any]:
@@ -235,6 +351,7 @@ class AgentController:
             "has_result": self._result is not None,
             "result": self._result,
             "error": self._error,
+            "events": list(self._events),
         }
 
 

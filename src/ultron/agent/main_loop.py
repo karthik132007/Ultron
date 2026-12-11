@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlparse
 
+from langchain_core.callbacks import AsyncCallbackHandler
+
 from ultron.agent.application_queue import ApplicationQueue
 from ultron.agent.grounding import GroundingGuard
 from ultron.agent.prompts import (
@@ -100,8 +102,15 @@ def discovery_sites(whitelist_path: Path | str | None = None) -> list[str]:
     return sites
 
 
-async def _invoke(agent, prompt: str):
-    return await agent.ainvoke({"messages": [{"role": "user", "content": prompt}]})
+async def _invoke(
+    agent,
+    prompt: str,
+    callbacks: list[AsyncCallbackHandler] | None = None,
+):
+    payload = {"messages": [{"role": "user", "content": prompt}]}
+    if callbacks is None:
+        return await agent.ainvoke(payload)
+    return await agent.ainvoke(payload, config={"callbacks": callbacks})
 
 
 async def run_main_loop(
@@ -111,6 +120,7 @@ async def run_main_loop(
     sites: list[str] | None = None,
     limit: int | None = None,
     browser_closer=None,
+    callbacks: list[AsyncCallbackHandler] | None = None,
 ) -> dict:
     write_queue = queue or application_queue
     grounding_guard = GroundingGuard()
@@ -148,7 +158,9 @@ async def run_main_loop(
             grounding_guard.begin_unit(site=site)
             unit_result = {"site": site}
             try:
-                response = await _invoke(agent_instance, get_discovery_site_prompt(site))
+                response = await _invoke(
+                    agent_instance, get_discovery_site_prompt(site), callbacks
+                )
                 unit_result["response"] = response
             except Exception as error:
                 unit_result["error"] = str(error)
@@ -173,7 +185,9 @@ async def run_main_loop(
             grounding_guard.begin_unit(job_id=job.get("id"), job_url=job.get("job_url"))
             unit_result = {"job_id": job.get("id")}
             try:
-                response = await _invoke(agent_instance, get_greenhouse_job_prompt(job))
+                response = await _invoke(
+                    agent_instance, get_greenhouse_job_prompt(job), callbacks
+                )
                 unit_result["response"] = response
             except Exception as error:
                 unit_result["error"] = str(error)

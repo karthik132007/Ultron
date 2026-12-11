@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 import pytest
+from langchain_core.callbacks import AsyncCallbackHandler
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -372,11 +373,13 @@ def test_resume_engine_real_compilation_when_compiler_is_available(tmp_path):
 
 def test_run_main_loop_processes_sites_before_greenhouse_jobs(db, monkeypatch):
     order = []
+    configs = []
 
     class FakeAgent:
-        async def ainvoke(self, payload):
+        async def ainvoke(self, payload, config=None):
             content = payload["messages"][0]["content"]
             order.append(content)
+            configs.append(config)
             return {"ok": True}
 
     async def no_discovery():
@@ -386,12 +389,14 @@ def test_run_main_loop_processes_sites_before_greenhouse_jobs(db, monkeypatch):
     monkeypatch.setattr(main_loop, "discover_greenhouse_jobs", no_discovery)
     monkeypatch.setattr(main_loop, "get_jobs", lambda **kwargs: [read.get_job_by_id(1)])
     queue = ApplicationQueue()
+    callbacks = [AsyncCallbackHandler()]
 
     result = asyncio.run(main_loop.run_main_loop(
         agent_instance=FakeAgent(),
         queue=queue,
         sites=["https://www.indeed.com/", "https://www.naukri.com/"],
         browser_closer=lambda: None,
+        callbacks=callbacks,
     ))
 
     assert len(result["sites"]) == 2
@@ -399,4 +404,5 @@ def test_run_main_loop_processes_sites_before_greenhouse_jobs(db, monkeypatch):
     assert "https://www.indeed.com/" in order[0]
     assert "https://www.naukri.com/" in order[1]
     assert "Greenhouse job already stored" in order[2]
+    assert configs == [{"callbacks": callbacks}] * 3
     assert result["final_flush"]["pending"] == 0

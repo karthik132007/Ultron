@@ -1,4 +1,5 @@
 from langchain.agents import create_agent
+from .context_window import build_context_window_middleware
 from .helpers import create_llm
 from .prompts import get_system_prompt
 from ultron.agent.tools.browser_tools import get_browser_tools
@@ -15,12 +16,16 @@ tools = listing_tools + mail_tools + db_tools + browser_tools
 
 
 def build_agent(system_prompt: str, tools: list, model=None):
+    model = model or create_llm("deepseek-flash")
     return create_agent(
         name="Ultron",
-        model=model or create_llm("deepseek-flash"),
+        model=model,
         system_prompt=system_prompt,
         tools=tools,
-        middleware=[ScreenshotVisionMiddleware()],
+        middleware=[
+            ScreenshotVisionMiddleware(),
+            build_context_window_middleware(model),
+        ],
     )
 
 
