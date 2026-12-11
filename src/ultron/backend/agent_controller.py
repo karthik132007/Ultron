@@ -18,6 +18,7 @@ from ultron.agent import main_loop
 from .logging_config import record_agent_event
 
 MAX_AGENT_EVENTS = 100
+TOOL_HEARTBEAT_INTERVAL_SECONDS = 30
 
 
 class AgentBusyError(RuntimeError):
@@ -75,6 +76,33 @@ class AgentProgressHandler(AsyncCallbackHandler):
     def __init__(self, controller: AgentController) -> None:
         self._controller = controller
         self._tool_names: dict[UUID, str] = {}
+        self._tool_heartbeat_tasks: dict[UUID, asyncio.Task[None]] = {}
+
+    async def _report_tool_running(
+        self, tool_name: str, started_at: float
+    ) -> None:
+        loop = asyncio.get_running_loop()
+        while True:
+            await asyncio.sleep(TOOL_HEARTBEAT_INTERVAL_SECONDS)
+            elapsed = max(1, int(loop.time() - started_at))
+            self._controller._record_event(
+                "tool_running",
+                f"Tool still running: {tool_name} ({elapsed}s)",
+            )
+
+    async def _stop_tool_heartbeat(self, run_id: UUID) -> None:
+        task = self._tool_heartbeat_tasks.pop(run_id, None)
+        if task is not None:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+
+    async def aclose(self) -> None:
+        tasks = list(self._tool_heartbeat_tasks.values())
+        self._tool_heartbeat_tasks.clear()
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
 
     async def on_llm_start(
         self,
@@ -126,8 +154,13 @@ class AgentProgressHandler(AsyncCallbackHandler):
     ) -> None:
         name = serialized.get("name")
         tool_name = name if isinstance(name, str) and name else "tool"
+        await self._stop_tool_heartbeat(run_id)
         self._tool_names[run_id] = tool_name
         self._controller._record_event("tool_started", f"Tool started: {tool_name}")
+        loop = asyncio.get_running_loop()
+        self._tool_heartbeat_tasks[run_id] = asyncio.create_task(
+            self._report_tool_running(tool_name, loop.time())
+        )
 
     async def on_tool_end(
         self,
@@ -136,6 +169,7 @@ class AgentProgressHandler(AsyncCallbackHandler):
         run_id: UUID,
         **kwargs: Any,
     ) -> None:
+        await self._stop_tool_heartbeat(run_id)
         tool_name = self._tool_names.pop(run_id, "tool")
         self._controller._record_event("tool_completed", f"Tool completed: {tool_name}")
 
@@ -146,6 +180,7 @@ class AgentProgressHandler(AsyncCallbackHandler):
         run_id: UUID,
         **kwargs: Any,
     ) -> None:
+        await self._stop_tool_heartbeat(run_id)
         tool_name = self._tool_names.pop(run_id, "tool")
         self._controller._record_event(
             "tool_failed", f"Tool failed: {tool_name} ({type(error).__name__})"
@@ -244,11 +279,12 @@ class AgentController:
         limit: int | None,
         close_browser_on_finish: bool,
     ) -> None:
+        progress_handler = AgentProgressHandler(self)
         try:
             result = await main_loop.run_main_loop(
                 sites=sites,
                 limit=limit,
-                callbacks=[AgentProgressHandler(self)],
+                callbacks=[progress_handler],
                 browser_closer=(
                     _close_browser if close_browser_on_finish else _keep_browser_open
                 ),
@@ -267,15 +303,17 @@ class AgentController:
                 "run_failed", f"Agent run failed ({type(exc).__name__})"
             )
         finally:
+            await progress_handler.aclose()
             self._finished_at = _utcnow()
 
     async def _run_prompt(self, prompt: str, close_browser_on_finish: bool) -> None:
+        progress_handler = AgentProgressHandler(self)
         try:
             from ultron.agent.agent import agent
 
             response = await agent.ainvoke(
                 {"messages": [{"role": "user", "content": prompt}]},
-                config={"callbacks": [AgentProgressHandler(self)]},
+                config={"callbacks": [progress_handler]},
             )
             self._result = _json_safe(response)
             self._state = "completed"
@@ -291,6 +329,7 @@ class AgentController:
                 "run_failed", f"Agent run failed ({type(exc).__name__})"
             )
         finally:
+            await progress_handler.aclose()
             if close_browser_on_finish:
                 try:
                     await _close_browser()

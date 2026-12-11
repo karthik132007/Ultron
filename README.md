@@ -48,7 +48,8 @@ guide](src/ultron/browser/README.md).
 Sanitized agent lifecycle and tool progress events are appended to
 `~/.ultron/logs/agent.jsonl`, rotated at 2 MiB with three backups, and available
 from the dashboard's **System & Logs** page. Prompts, tool inputs, and tool
-outputs are not written to this activity log.
+outputs are not written to this activity log. Long-running tool calls emit a
+sanitized `tool_running` heartbeat every 30 seconds until they complete or fail.
 
 ## Docker
 

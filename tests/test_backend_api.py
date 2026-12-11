@@ -87,6 +87,35 @@ def test_system_logs_returns_recent_persisted_agent_events(client):
     assert "not written" not in log_contents
 
 
+def test_agent_tool_progress_emits_and_stops_heartbeats(monkeypatch):
+    monkeypatch.setattr(controller_module, "TOOL_HEARTBEAT_INTERVAL_SECONDS", 0.001)
+    controller = controller_module.AgentController()
+    controller._begin("prompt", {})
+    handler = controller_module.AgentProgressHandler(controller)
+    run_id = uuid4()
+
+    async def exercise():
+        try:
+            await handler.on_tool_start(
+                {"name": "get_job_listings"}, "", run_id=run_id
+            )
+            await asyncio.sleep(0.01)
+            assert any(
+                event["type"] == "tool_running"
+                and "get_job_listings" in event["message"]
+                for event in controller._events
+            )
+
+            await handler.on_tool_end(None, run_id=run_id)
+            event_count = len(controller._events)
+            await asyncio.sleep(0.01)
+            assert len(controller._events) == event_count
+        finally:
+            await handler.aclose()
+
+    asyncio.run(exercise())
+
+
 def test_agent_autostart_is_off_by_default(monkeypatch):
     calls = []
 

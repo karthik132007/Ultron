@@ -426,7 +426,7 @@ async def _dispatch_input(page: Any, payload: BrowserInputRequest) -> dict[str, 
 @router.websocket("/live")
 async def live_view(
     websocket: WebSocket,
-    fps: float = 4.0,
+    fps: float = 2.0,
     full_page: bool = False,
     format: Literal["jpeg", "png"] = "jpeg",
     quality: int = 60,

@@ -122,6 +122,10 @@ PNG, and a conflicting JPEG quality request use screenshot capture. The MJPEG
 endpoint and explicit browser or agent screenshots retain their existing
 formats and controls.
 
+The dashboard's Remote Browser defaults to 2 FPS at 40% JPEG quality, and the
+Command Center shows a 1 FPS live preview only while the agent is running to
+limit browser and network overhead.
+
 ## Use the engine directly
 
 ```python
