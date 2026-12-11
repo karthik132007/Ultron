@@ -67,9 +67,11 @@ curl http://127.0.0.1:8000/health
 `/root/.ultron`, so resumes, facts, logs, the database and the browser profile
 are directly visible on the host. Compose stops with a clear error when it is
 unset instead of falling back to an empty `/root/.ultron` profile, which is what
-bare `sudo docker compose` used to select. The container also receives
-`ULTRON_DATA_DIR=/root/.ultron`, so every data path resolves to the mounted
-directory regardless of the container's `HOME`. The image includes Python 3.13,
+bare `sudo docker compose` used to select. The host `.env` value is only the
+bind-mount source; Compose explicitly sets `ULTRON_DATA_DIR=/root/.ultron`
+inside the container so application paths resolve to the mount target rather
+than mistakenly treating the host path as a container path. The image includes
+Python 3.13,
 Playwright Chromium, and Chrome for Testing, so the browser provider can be
 changed at runtime from the dashboard. Chrome runs with
 modern headless mode and no published debugging port. Set

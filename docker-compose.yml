@@ -13,6 +13,9 @@ services:
       ULTRON_API_HOST: 0.0.0.0
       ULTRON_API_PORT: 8000
       ULTRON_BROWSER_HEADLESS: "true"
+      # The .env value is the host bind-mount source. Inside the container,
+      # application paths must use the mount target instead.
+      ULTRON_DATA_DIR: /root/.ultron
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
