@@ -16,11 +16,8 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - ultron-data:/root/.ultron
+      - "${ULTRON_DATA_DIR:-${HOME}/.ultron}:/root/.ultron"
     shm_size: 1gb
     init: true
     stop_grace_period: 30s
     command: ["api"]
-
-volumes:
-  ultron-data:

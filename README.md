@@ -48,14 +48,35 @@ docker compose up -d
 curl http://127.0.0.1:8000/health
 ```
 
-Docker Compose passes variables from `.env` when that file exists, and the
-named `ultron-data` volume preserves the database, preferences, browser profile,
-downloads, and resume files across container runs. The image includes Python
+Docker Compose passes variables from `.env` when that file exists. By default,
+the container's `/root/.ultron` is bind-mounted to the server user's
+`~/.ultron`, so resumes and other app data are directly visible on the host.
+Set `ULTRON_DATA_DIR` in `.env` to use a different host directory. The image includes Python
 3.13, Playwright Chromium, and Chrome for Testing, so the browser provider can
 be changed at runtime from the dashboard. Chrome runs with modern headless mode
 and no published debugging port. Set `CHROME_FOR_TESTING_VERSION` to pin Chrome
 for Testing, or `CHROME_PROVIDER=playwright` to select Playwright Chromium as
 the initial provider.
+
+To migrate data from an earlier release's Docker-managed `ultron-data` volume,
+run these commands before recreating the service with this Compose file. The
+backup keeps existing host data safe; the old Docker volume remains available
+until you remove it explicitly.
+
+```bash
+docker compose stop ultron
+if [ -d "$HOME/.ultron" ]; then
+  mkdir -p "$HOME/.ultron.host-backup"
+  cp -an "$HOME/.ultron/." "$HOME/.ultron.host-backup/"
+fi
+mkdir -p "$HOME/.ultron"
+docker compose cp ultron:/root/.ultron/. "$HOME/.ultron/"
+docker compose up -d --build
+```
+
+The old named volume is not automatically deleted. Keep it until you have
+verified that the migrated database, settings, browser profile, and resume
+files are present under the host `~/.ultron`.
 The image also attempts to include Tectonic. If the Tectonic
 download is unavailable during the image build, initialization can install it
 into the persistent data volume later. The API does not start the agent unless
