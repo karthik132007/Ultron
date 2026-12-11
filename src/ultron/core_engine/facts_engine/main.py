@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
 
+from ultron.config import get_ultron_home
+
 
 def _ultron_home(home: Path | None = None) -> Path:
-    return Path(home) if home is not None else Path.home() / ".ultron"
+    return Path(home) if home is not None else get_ultron_home()
 
 
 def get_latest_resume(resume_dir: Path | None = None) -> dict[str, str | None] | None:

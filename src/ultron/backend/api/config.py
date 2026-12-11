@@ -10,11 +10,13 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
+from ultron.config import get_ultron_home
+
 from .schemas import ConfigFileWriteRequest
 
 router = APIRouter(prefix="/config", tags=["config"])
 
-_ULTRON_HOME = Path.home() / ".ultron"
+_ULTRON_HOME = get_ultron_home()
 
 _PROTECTED_FILES = {"db.db", "db.db-wal", "db.db-shm"}
 _PROTECTED_DIRS = {"bin", "browser_profile"}

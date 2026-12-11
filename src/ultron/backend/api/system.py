@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 
 from ultron.agent.tools import browser_tools
+from ultron.config import get_ultron_home
 from ultron.db import read as db_read
 from ultron.db.connection import DB_PATH
 
@@ -24,7 +25,7 @@ from ..logging_config import LOG_BACKUP_COUNT, get_agent_log_path
 router = APIRouter(prefix="/system", tags=["system"])
 
 _STARTED_AT = time.monotonic()
-_ULTRON_HOME = Path.home() / ".ultron"
+_ULTRON_HOME = get_ultron_home()
 _PREFERENCES_PATH = _ULTRON_HOME / "preferences.json"
 
 

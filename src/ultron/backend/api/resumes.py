@@ -8,9 +8,11 @@ from uuid import uuid4
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
+from ultron.config import get_ultron_home
+
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
-_ULTRON_HOME = Path.home() / ".ultron"
+_ULTRON_HOME = get_ultron_home()
 _SUPPORTED_SUFFIXES = {".pdf", ".md", ".txt", ".tex"}
 _MAX_UPLOAD_BYTES = 25 * 1024 * 1024
 _CHUNK_SIZE = 64 * 1024

@@ -53,23 +53,25 @@ sanitized `tool_running` heartbeat every 30 seconds until they complete or fail.
 
 ## Docker
 
-Build the image and start the API container:
+Set the host data directory in `.env` before the first start:
 
 ```bash
+cp .env.example .env
+# edit ULTRON_DATA_DIR, for example ULTRON_DATA_DIR=/home/kk/.ultron
 docker compose build
 docker compose up -d
 curl http://127.0.0.1:8000/health
 ```
 
-Docker Compose passes variables from `.env` when that file exists. By default,
-the container's `/root/.ultron` is bind-mounted to the server user's
-`~/.ultron`, so resumes and other app data are directly visible on the host.
-Set `ULTRON_DATA_DIR` in `.env` to use a different host directory. When running
-Compose with `sudo`, preserve the invoking user's home with
-`sudo env HOME="$HOME" docker compose ...`; bare `sudo docker compose` resolves
-`${HOME}` as `/root` and can mount a separate, empty database directory. The
-image includes Python 3.13, Playwright Chromium, and Chrome for Testing, so the
-browser provider can be changed at runtime from the dashboard. Chrome runs with
+`ULTRON_DATA_DIR` is required and is bind-mounted at the container's
+`/root/.ultron`, so resumes, facts, logs, the database and the browser profile
+are directly visible on the host. Compose stops with a clear error when it is
+unset instead of falling back to an empty `/root/.ultron` profile, which is what
+bare `sudo docker compose` used to select. The container also receives
+`ULTRON_DATA_DIR=/root/.ultron`, so every data path resolves to the mounted
+directory regardless of the container's `HOME`. The image includes Python 3.13,
+Playwright Chromium, and Chrome for Testing, so the browser provider can be
+changed at runtime from the dashboard. Chrome runs with
 modern headless mode and no published debugging port. Set
 `CHROME_FOR_TESTING_VERSION` to pin Chrome for Testing, or
 `CHROME_PROVIDER=playwright` to select Playwright Chromium as the initial
@@ -88,12 +90,12 @@ if [ -d "$HOME/.ultron" ]; then
 fi
 mkdir -p "$HOME/.ultron"
 docker compose cp ultron:/root/.ultron/. "$HOME/.ultron/"
-docker compose up -d --build
 ```
 
 The old named volume is not automatically deleted. Keep it until you have
 verified that the migrated database, settings, browser profile, and resume
-files are present under the host `~/.ultron`.
+files are present under the host `~/.ultron`, then set `ULTRON_DATA_DIR` to that
+directory in `.env` before recreating the service.
 The image also attempts to include Tectonic. If the Tectonic
 download is unavailable during the image build, initialization can install it
 into the persistent data volume later. The API does not start the agent unless

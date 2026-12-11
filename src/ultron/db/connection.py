@@ -1,8 +1,9 @@
-from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 
-DB_PATH = Path.home() / ".ultron" / "db.db"
+from ultron.config import get_ultron_home
+
+DB_PATH = get_ultron_home() / "db.db"
 
 engine = create_engine(
     f"sqlite:///{DB_PATH}",

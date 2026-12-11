@@ -8,13 +8,15 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Any
 
+from ultron.config import get_ultron_home
+
 MAX_LOG_BYTES = 2 * 1024 * 1024
 LOG_BACKUP_COUNT = 3
 _LOGGER_NAME = "ultron.agent.activity"
 
 
 def get_agent_log_path() -> Path:
-    return Path.home() / ".ultron" / "logs" / "agent.jsonl"
+    return get_ultron_home() / "logs" / "agent.jsonl"
 
 
 def configure_agent_activity_logging() -> Path:

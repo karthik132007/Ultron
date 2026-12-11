@@ -15,12 +15,14 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urljoin, urlparse
 
+from ultron.config import get_ultron_home
+
 # Project paths
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_DIR = PROJECT_ROOT / "schemas"
 
 # User data directory
-ULTRON_HOME = Path.home() / ".ultron"
+ULTRON_HOME = get_ultron_home()
 
 DB_PATH = ULTRON_HOME / "db.db"
 PREFERENCES_PATH = ULTRON_HOME / "preferences.json"

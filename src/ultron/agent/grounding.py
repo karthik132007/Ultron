@@ -3,6 +3,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlparse, urlunparse
 
+from ultron.config import get_ultron_home
+
 
 _READ_TOOLS = {
     "browser_snapshot",
@@ -101,7 +103,7 @@ class GroundingGuard:
             files = [files]
         if not files:
             raise ValueError("Upload rejected: provide at least one PDF file")
-        root = (Path.home() / ".ultron" / "data" / "resumes").resolve()
+        root = (get_ultron_home() / "data" / "resumes").resolve()
         for value in files:
             path = Path(value).expanduser()
             try:

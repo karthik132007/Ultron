@@ -4,6 +4,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from ultron.config import get_ultron_home
+
 
 _COMPILERS = ("tectonic", "latexmk", "pdflatex", "xelatex", "lualatex")
 
@@ -17,7 +19,7 @@ def find_latex_compiler() -> str | None:
             return str(candidate.resolve())
         return shutil.which(override)
 
-    bundled = Path.home() / ".ultron" / "bin" / "tectonic"
+    bundled = get_ultron_home() / "bin" / "tectonic"
     if bundled.is_file() and os.access(bundled, os.X_OK):
         return str(bundled.resolve())
 
@@ -74,7 +76,7 @@ def build_resume(
     directory = (
         Path(output_dir).expanduser()
         if output_dir is not None
-        else Path.home() / ".ultron" / "data" / "resumes" / "tailored"
+        else get_ultron_home() / "data" / "resumes" / "tailored"
     )
     requested_name = Path(output_name).name
     if not requested_name or requested_name in {".", ".."}:

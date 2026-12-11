@@ -14,8 +14,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from uuid import uuid4
 
+from ultron.config import get_ultron_home
+
 _PACKAGE_DIR = Path(__file__).resolve().parent
-_DEFAULT_HOME = Path.home() / ".ultron"
+_DEFAULT_HOME = get_ultron_home()
 
 DEFAULT_WHITELIST_PATH = _PACKAGE_DIR / "whitelist.json"
 DEFAULT_USER_DATA_DIR = _DEFAULT_HOME / "browser_profile"

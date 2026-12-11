@@ -16,7 +16,9 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - "${ULTRON_DATA_DIR:-${HOME}/.ultron}:/root/.ultron"
+      # Set ULTRON_DATA_DIR in .env; bare `sudo docker compose` cannot fall
+      # back to an empty /root/.ultron profile.
+      - "${ULTRON_DATA_DIR:?Set ULTRON_DATA_DIR in .env, e.g. /home/kk/.ultron}:/root/.ultron"
     shm_size: 1gb
     init: true
     stop_grace_period: 30s
