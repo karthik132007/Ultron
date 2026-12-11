@@ -1,5 +1,7 @@
 import asyncio
+import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,10 +12,13 @@ from sqlalchemy.pool import StaticPool
 from ultron.agent import main_loop
 from ultron.agent.tools import browser_tools
 from ultron.backend import agent_controller as controller_module
+from ultron.backend.api import browser as browser_api
 from ultron.backend.api import config as config_api
 from ultron.backend.api import fetching as fetching_api
+from ultron.backend.api import resumes as resumes_api
 from ultron.backend.api import system as system_api
 from ultron.backend.app import app
+from ultron.browser import config as browser_config
 from ultron.browser.screencast import Screencast
 from ultron.db import connection, create, delete, read, update
 
@@ -485,6 +490,93 @@ def test_browser_input_dispatches_mouse_and_keyboard(client, monkeypatch):
     assert ("key", "Enter") in events
 
 
+def test_browser_config_lists_and_persists_provider(client, monkeypatch, tmp_path):
+    class FakeConfig:
+        channel = None
+        executable_path = None
+
+    class FakeManager:
+        config = FakeConfig()
+        is_running = False
+
+    class FakeToolbox:
+        manager = FakeManager()
+
+    options = [
+        {"provider": "playwright-chromium", "label": "Playwright Chromium", "available": True},
+        {"provider": "chrome", "label": "Google Chrome", "available": False},
+        {"provider": "chrome-for-testing", "label": "Chrome for Testing", "available": True},
+    ]
+
+    async def get_options():
+        return options
+
+    monkeypatch.setattr(browser_tools, "get_browser_toolbox", lambda: FakeToolbox())
+    monkeypatch.setattr(browser_api, "_browser_provider_options", get_options)
+    monkeypatch.setattr(browser_api, "read_saved_browser_provider", lambda: None)
+    monkeypatch.setattr(browser_config, "_BROWSER_SETTINGS_PATH", tmp_path / "browser.json")
+
+    before = client.get("/browser/config")
+    assert before.status_code == 200
+    assert before.json()["provider"] == "playwright-chromium"
+    assert before.json()["options"] == options
+
+    saved = client.put("/browser/config", json={"provider": "chrome-for-testing"})
+    assert saved.status_code == 200
+    assert saved.json() == {
+        "provider": "chrome-for-testing",
+        "running": False,
+        "restart_required": False,
+    }
+    assert FakeToolbox.manager.config.executable_path == "/opt/chrome-for-testing/chrome"
+    assert json.loads((tmp_path / "browser.json").read_text(encoding="utf-8")) == {
+        "provider": "chrome-for-testing"
+    }
+
+    unavailable = client.put("/browser/config", json={"provider": "chrome"})
+    assert unavailable.status_code == 409
+
+    FakeToolbox.manager.is_running = True
+    changed_while_open = client.put(
+        "/browser/config",
+        json={"provider": "playwright-chromium"},
+    )
+    assert changed_while_open.status_code == 200
+    assert changed_while_open.json()["restart_required"] is True
+
+    unchanged_while_open = client.put(
+        "/browser/config",
+        json={"provider": "playwright-chromium"},
+    )
+    assert unchanged_while_open.json()["restart_required"] is False
+
+
+def test_browser_config_cannot_change_while_agent_is_running(client, monkeypatch):
+    monkeypatch.setattr(browser_api, "agent_controller", SimpleNamespace(running=True))
+
+    response = client.put("/browser/config", json={"provider": "playwright-chromium"})
+
+    assert response.status_code == 409
+
+
+def test_browser_config_restores_saved_provider_on_startup(monkeypatch, tmp_path):
+    settings_path = tmp_path / "browser.json"
+    settings_path.write_text('{"provider": "chrome-for-testing"}', encoding="utf-8")
+    monkeypatch.setattr(browser_config, "_BROWSER_SETTINGS_PATH", settings_path)
+    for name in (
+        "ULTRON_BROWSER_CHANNEL",
+        "ULTRON_BROWSER_EXECUTABLE",
+        "ULTRON_BROWSER_DEFAULT_EXECUTABLE",
+        "ULTRON_BROWSER_PROVIDER",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    config = browser_config.BrowserConfig.from_env()
+
+    assert config.channel is None
+    assert config.executable_path == "/opt/chrome-for-testing/chrome"
+
+
 def test_config_shortcuts_for_preferences_skills_and_projects(client, monkeypatch, tmp_path):
     monkeypatch.setattr(config_api, "_ULTRON_HOME", tmp_path)
 
@@ -601,6 +693,42 @@ def test_config_files_crud_and_security_guards(client, monkeypatch, tmp_path):
     assert client.put("/config/files/bin/tectonic", json={"content": "x"}).status_code == 403
     assert client.get("/config/files/escape_link.txt").status_code == 403
     assert client.get("/config/files/..%2Fsecret.txt").status_code in {400, 403}
+
+
+def test_resume_upload_saves_original_and_rejects_unsupported_or_duplicate_files(
+    client, monkeypatch, tmp_path
+):
+    ultron_home = tmp_path / "ultron_home"
+    monkeypatch.setattr(resumes_api, "_ULTRON_HOME", ultron_home)
+    content = b"%PDF-1.4\nresume"
+
+    uploaded = client.post(
+        "/resumes/upload",
+        files={"file": ("resume.pdf", content, "application/pdf")},
+    )
+    assert uploaded.status_code == 200
+    payload = uploaded.json()
+    saved_file = ultron_home / "data" / "resumes" / "original" / "resume.pdf"
+    assert payload == {
+        "file_name": "resume.pdf",
+        "path": str(saved_file),
+        "size_bytes": len(content),
+        "status": "uploaded",
+    }
+    assert saved_file.read_bytes() == content
+
+    duplicate = client.post(
+        "/resumes/upload",
+        files={"file": ("resume.pdf", b"new contents", "application/pdf")},
+    )
+    assert duplicate.status_code == 409
+    assert saved_file.read_bytes() == content
+
+    unsupported = client.post(
+        "/resumes/upload",
+        files={"file": ("resume.docx", b"docx", "application/vnd.openxmlformats")},
+    )
+    assert unsupported.status_code == 415
 
 
 def test_fetching_engine_endpoints_run_without_agent_loop(client, monkeypatch):

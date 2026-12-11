@@ -7,9 +7,12 @@ every later agent run reuses that profile.
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import uuid4
 
 _PACKAGE_DIR = Path(__file__).resolve().parent
 _DEFAULT_HOME = Path.home() / ".ultron"
@@ -18,6 +21,72 @@ DEFAULT_WHITELIST_PATH = _PACKAGE_DIR / "whitelist.json"
 DEFAULT_USER_DATA_DIR = _DEFAULT_HOME / "browser_profile"
 DEFAULT_DOWNLOADS_DIR = _DEFAULT_HOME / "downloads"
 DEFAULT_SCREENSHOTS_DIR = _DEFAULT_HOME / "screenshots"
+_BROWSER_SETTINGS_PATH = _DEFAULT_HOME / "browser.json"
+_BROWSER_PROVIDERS = {"playwright-chromium", "chrome", "chrome-for-testing"}
+
+
+def chrome_for_testing_executable() -> Path | None:
+    """Find a Chrome for Testing binary installed by Ultron or Docker."""
+    configured = os.getenv("ULTRON_BROWSER_DEFAULT_EXECUTABLE")
+    candidates = ([Path(configured)] if configured else []) + [
+        Path("/opt/chrome-for-testing/chrome"),
+        *sorted((_DEFAULT_HOME / "browsers" / "chrome-for-testing").glob("*/chrome")),
+    ]
+    for candidate in candidates:
+        if str(candidate) and candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate.resolve()
+    return None
+
+
+def system_chrome_executable() -> str | None:
+    """Find a system Google Chrome binary."""
+    for name in ("google-chrome", "google-chrome-stable", "chrome"):
+        if executable := shutil.which(name):
+            return executable
+    return None
+
+
+def browser_provider_settings(provider: str) -> tuple[str | None, str | None]:
+    """Return Playwright channel and executable path for a supported provider."""
+    if provider == "playwright-chromium":
+        return None, None
+    if provider == "chrome":
+        return "chrome", None
+    if provider == "chrome-for-testing":
+        executable = chrome_for_testing_executable()
+        if executable is None:
+            executable = Path("/opt/chrome-for-testing/chrome")
+        return None, str(executable)
+    raise ValueError(f"Unsupported browser provider: {provider!r}")
+
+
+def read_saved_browser_provider() -> str | None:
+    if not _BROWSER_SETTINGS_PATH.exists():
+        return None
+    try:
+        settings = json.loads(_BROWSER_SETTINGS_PATH.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Could not read browser settings: {exc}") from exc
+    provider = settings.get("provider") if isinstance(settings, dict) else None
+    if provider not in _BROWSER_PROVIDERS:
+        raise ValueError("Browser settings must contain a supported provider")
+    return provider
+
+
+def save_browser_provider(provider: str) -> None:
+    if provider not in _BROWSER_PROVIDERS:
+        raise ValueError(f"Unsupported browser provider: {provider!r}")
+    path = _BROWSER_SETTINGS_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        temporary.write_text(
+            json.dumps({"provider": provider}, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -128,6 +197,15 @@ class BrowserConfig:
         executable = os.getenv("ULTRON_BROWSER_EXECUTABLE")
         if executable:
             values["executable_path"] = executable
+        provider = None
+        if not channel and not executable:
+            provider = read_saved_browser_provider() or os.getenv("ULTRON_BROWSER_PROVIDER")
+            if provider == "playwright":
+                provider = "playwright-chromium"
+            if provider:
+                provider_channel, provider_executable = browser_provider_settings(provider)
+                values["channel"] = provider_channel
+                values["executable_path"] = provider_executable
         slow_mo = os.getenv("ULTRON_BROWSER_SLOW_MO")
         if slow_mo:
             values["slow_mo_ms"] = int(slow_mo)
@@ -143,7 +221,7 @@ class BrowserConfig:
             values["viewport"] = (int(width), int(height))
 
         values.update(overrides)
-        if not values.get("channel") and not values.get("executable_path"):
+        if not provider and not values.get("channel") and not values.get("executable_path"):
             values["executable_path"] = os.getenv("ULTRON_BROWSER_DEFAULT_EXECUTABLE") or None
         return cls(**values)  # type: ignore[arg-type]
 

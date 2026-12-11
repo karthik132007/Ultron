@@ -9,15 +9,25 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import quote
 
 from anyio import CancelScope
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel
+from playwright.async_api import async_playwright
 
 from ultron.agent.tools import browser_tools
 from ultron.browser.challenges import is_google_sign_in
+from ultron.browser.config import (
+    browser_provider_settings,
+    chrome_for_testing_executable,
+    read_saved_browser_provider,
+    save_browser_provider,
+    system_chrome_executable,
+)
 from ultron.browser.tools import get_tool_specs, is_read_only
 
 from ..agent_controller import agent_controller
@@ -26,6 +36,92 @@ from .schemas import BrowserActionRequest, BrowserInputRequest
 router = APIRouter(prefix="/browser", tags=["browser"])
 
 _TOOL_NAMES = {spec["name"] for spec in get_tool_specs()}
+
+
+class BrowserConfigUpdate(BaseModel):
+    provider: Literal["playwright-chromium", "chrome", "chrome-for-testing"]
+
+
+def _browser_provider(config: Any) -> str | None:
+    if config.channel == "chrome":
+        return "chrome"
+    if config.executable_path:
+        executable = str(config.executable_path)
+        if "chrome-for-testing" in executable or executable == "/opt/chrome-for-testing/chrome":
+            return "chrome-for-testing"
+        return None
+    return "playwright-chromium"
+
+
+async def _browser_provider_options() -> list[dict[str, Any]]:
+    async with async_playwright() as playwright:
+        playwright_available = Path(playwright.chromium.executable_path).is_file()
+    return [
+        {
+            "provider": "playwright-chromium",
+            "label": "Playwright Chromium",
+            "available": playwright_available,
+        },
+        {
+            "provider": "chrome",
+            "label": "Google Chrome",
+            "available": system_chrome_executable() is not None,
+        },
+        {
+            "provider": "chrome-for-testing",
+            "label": "Chrome for Testing",
+            "available": chrome_for_testing_executable() is not None,
+        },
+    ]
+
+
+@router.get("/config")
+async def get_browser_config() -> dict[str, Any]:
+    """Return the selected browser provider and locally available choices."""
+    manager = browser_tools.get_browser_toolbox().manager
+    return {
+        "provider": _browser_provider(manager.config),
+        "saved_provider": read_saved_browser_provider(),
+        "running": manager.is_running,
+        "options": await _browser_provider_options(),
+    }
+
+
+@router.put("/config")
+async def update_browser_config(payload: BrowserConfigUpdate) -> dict[str, Any]:
+    """Select an installed Chromium provider for the next browser launch."""
+    if agent_controller.running:
+        raise HTTPException(
+            status_code=409,
+            detail="Stop the agent before changing the browser provider.",
+        )
+    options = await _browser_provider_options()
+    selected = next(option for option in options if option["provider"] == payload.provider)
+    if not selected["available"]:
+        raise HTTPException(
+            status_code=409,
+            detail=f"{selected['label']} is not installed in the Ultron runtime.",
+        )
+
+    manager = browser_tools.get_browser_toolbox().manager
+    was_already_selected = _browser_provider(manager.config) == payload.provider
+    previous_channel = manager.config.channel
+    previous_executable = manager.config.executable_path
+    try:
+        manager.config.channel, manager.config.executable_path = browser_provider_settings(
+            payload.provider
+        )
+        save_browser_provider(payload.provider)
+    except (OSError, ValueError) as exc:
+        manager.config.channel = previous_channel
+        manager.config.executable_path = previous_executable
+        raise HTTPException(status_code=500, detail=f"Could not save browser settings: {exc}") from exc
+
+    return {
+        "provider": payload.provider,
+        "running": manager.is_running,
+        "restart_required": manager.is_running and not was_already_selected,
+    }
 
 
 def _ensure_can_control(

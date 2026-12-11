@@ -6,11 +6,15 @@ def _ultron_home(home: Path | None = None) -> Path:
     return Path(home) if home is not None else Path.home() / ".ultron"
 
 
-def get_latest_resume(resume_dir: Path | None = None) -> dict | None:
+def get_latest_resume(resume_dir: Path | None = None) -> dict[str, str | None] | None:
     directory = Path(resume_dir) if resume_dir is not None else _ultron_home() / "data" / "resumes"
     try:
+        resume_locations = [directory, directory / "original"]
         resumes = [
-            path for path in directory.iterdir()
+            path
+            for location in resume_locations
+            if location.is_dir()
+            for path in location.iterdir()
             if path.is_file() and path.suffix.lower() in {".tex", ".md", ".txt", ".pdf"}
         ]
         latest = max(resumes, key=lambda path: path.stat().st_mtime, default=None)
@@ -20,7 +24,10 @@ def get_latest_resume(resume_dir: Path | None = None) -> dict | None:
     if latest is None:
         return None
 
-    result = {"path": str(latest), "type": latest.suffix.lower().lstrip(".")}
+    result: dict[str, str | None] = {
+        "path": str(latest),
+        "type": latest.suffix.lower().lstrip("."),
+    }
     if latest.suffix.lower() == ".pdf":
         return result
 
@@ -32,7 +39,11 @@ def get_latest_resume(resume_dir: Path | None = None) -> dict | None:
 
 
 def get_skills(facts_dir: Path | None = None):
-    path = (Path(facts_dir) if facts_dir is not None else _ultron_home() / "facts") / "skills.json"
+    if facts_dir is None:
+        configured_path = _ultron_home() / "facts" / "skills.json"
+        path = configured_path if configured_path.exists() else Path(__file__).with_name("skills.json")
+    else:
+        path = Path(facts_dir) / "skills.json"
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -69,7 +80,7 @@ def get_candidate_facts(ultron_home: Path | None = None) -> dict:
     facts_dir = home / "facts"
     return {
         "resume": get_latest_resume(home / "data" / "resumes"),
-        "skills": get_skills(facts_dir),
+        "skills": get_skills() if ultron_home is None else get_skills(facts_dir),
         "projects": get_projects(facts_dir),
         "user_notes": get_user_notes(home / "preferences.json"),
     }

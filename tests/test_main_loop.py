@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
@@ -211,6 +212,35 @@ def test_facts_engine_selects_latest_resume_and_handles_missing_files(tmp_path):
     }
 
 
+def test_facts_engine_reads_uploaded_original_resume(tmp_path):
+    original_dir = tmp_path / "data" / "resumes" / "original"
+    original_dir.mkdir(parents=True)
+    original = original_dir / "resume.txt"
+    original.write_text("Candidate resume text", encoding="utf-8")
+
+    assert get_latest_resume(tmp_path / "data" / "resumes") == {
+        "path": str(original),
+        "type": "txt",
+        "content": "Candidate resume text",
+    }
+
+
+def test_facts_engine_uses_bundled_skills_when_local_file_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "ultron.core_engine.facts_engine.main._ultron_home",
+        lambda home=None: tmp_path,
+    )
+
+    facts = get_candidate_facts()
+    bundled_skills = json.loads(
+        (Path(__file__).parents[1] / "src/ultron/core_engine/facts_engine/skills.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+    assert facts["skills"] == bundled_skills
+
+
 def test_loop_system_prompt_includes_persistent_user_notes():
     prompt = get_loop_system_prompt({
         "resume": None,
@@ -222,6 +252,10 @@ def test_loop_system_prompt_includes_persistent_user_notes():
     assert "User notes (persistent instructions)" in prompt
     assert "Keep every resume to one page." in prompt
     assert "Follow them unless they conflict with the truthfulness and safety rules" in prompt
+    assert "POST /resumes/upload" in prompt
+    assert "~/.ultron/facts/skills.json" in prompt
+    assert "seeded from the bundled skills.json on initialization" in prompt
+    assert "PDF resumes provide file metadata and a path, but no extracted text" in prompt
 
 
 def test_main_system_prompt_matches_available_tools_and_limits():

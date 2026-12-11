@@ -81,6 +81,7 @@ def get_loop_system_prompt(facts: dict) -> str:
 ## Candidate facts
 These facts were loaded for this run and are also available through the get_candidate_facts tool. Use them as evidence, and never infer unsupported claims:
 {facts_json}
+The facts engine loads resume files from ~/.ultron/data/resumes and ~/.ultron/data/resumes/original, skills from ~/.ultron/facts/skills.json (seeded from the bundled skills.json on initialization, or read from that bundled file if the local file is absent), projects from ~/.ultron/facts/projects.json, and user notes from ~/.ultron/preferences.json. The resume upload endpoint is POST /resumes/upload; uploaded files are stored in the original directory. get_candidate_facts reloads these local facts when called. PDF resumes provide file metadata and a path, but no extracted text, so treat their contents as unreadable unless text is supplied separately.
 
 ## Missing candidate evidence
 Unavailable evidence for this run: {missing_text}. Treat each unavailable item as unknown; do not fill gaps with plausible guesses or inferred personal details.

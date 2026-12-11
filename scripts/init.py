@@ -33,14 +33,16 @@ DIRECTORIES = [
     ULTRON_HOME / "screenshots",
     ULTRON_HOME / "data",
     ULTRON_HOME / "data" / "resumes",
+    ULTRON_HOME / "data" / "resumes" / "original",
     ULTRON_HOME / "data" / "resumes" / "tailored",
     ULTRON_HOME / "facts",
     ULTRON_HOME / "bin",
 ]
 
 FACTS_DIR = ULTRON_HOME / "facts"
+DEFAULT_SKILLS_PATH = PROJECT_ROOT / "src" / "ultron" / "core_engine" / "facts_engine" / "skills.json"
 FACTS_FILES = {
-    FACTS_DIR / "skills.json": [],
+    FACTS_DIR / "skills.json": json.loads(DEFAULT_SKILLS_PATH.read_text(encoding="utf-8")),
     FACTS_DIR / "projects.json": [],
 }
 

@@ -2,6 +2,9 @@ FROM python:3.13-slim
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
+ARG CHROME_PROVIDER=chrome-for-testing
+ENV ULTRON_BROWSER_PROVIDER=${CHROME_PROVIDER}
+
 ENV HOME=/root \
     UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
@@ -19,15 +22,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 unzi
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY scripts/install_browser.py ./scripts/
-ARG CHROME_PROVIDER=chrome-for-testing
 ARG CHROME_FOR_TESTING_VERSION
 
 RUN case "$CHROME_PROVIDER" in \
-        chrome-for-testing) \
-            python scripts/install_browser.py --destination /opt/chrome-for-testing --version "${CHROME_FOR_TESTING_VERSION:-}" ;; \
-        playwright) playwright install --no-shell chromium ;; \
+        chrome-for-testing|playwright) ;; \
         *) echo "Unknown CHROME_PROVIDER: $CHROME_PROVIDER" >&2; exit 1 ;; \
-    esac
+    esac \
+    && playwright install --no-shell chromium \
+    && python scripts/install_browser.py --destination /opt/chrome-for-testing --version "${CHROME_FOR_TESTING_VERSION:-}"
 
 COPY README.md ./
 COPY src ./src
