@@ -12,8 +12,6 @@ import tempfile
 from pathlib import Path
 from urllib.request import urlopen
 
-from ultron.config import get_ultron_home
-
 
 def stable_version() -> str:
     index = "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions.json"
@@ -56,7 +54,10 @@ def main() -> None:
     version = args.version or stable_version()
     if not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", version):
         parser.error("Chrome version must have four numeric components")
-    default = get_ultron_home() / "browsers" / "chrome-for-testing" / version
+    # Keep this build-time script independent of the ultron package, which is
+    # copied into the image only after browser installation.
+    data_home = Path(os.getenv("ULTRON_DATA_DIR") or Path.home() / ".ultron").expanduser()
+    default = data_home / "browsers" / "chrome-for-testing" / version
     executable = install((args.destination or default).expanduser().resolve(), version)
     command = args.command
     if command[:1] == ["--"]:
