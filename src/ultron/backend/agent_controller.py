@@ -8,6 +8,8 @@ blocking the API server.
 from __future__ import annotations
 
 import asyncio
+import threading
+import time
 from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
@@ -76,33 +78,42 @@ class AgentProgressHandler(AsyncCallbackHandler):
     def __init__(self, controller: AgentController) -> None:
         self._controller = controller
         self._tool_names: dict[UUID, str] = {}
-        self._tool_heartbeat_tasks: dict[UUID, asyncio.Task[None]] = {}
+        self._tool_heartbeat_workers: dict[
+            UUID, tuple[threading.Event, threading.Thread]
+        ] = {}
+        self._tool_heartbeat_lock = threading.Lock()
 
-    async def _report_tool_running(
-        self, tool_name: str, started_at: float
+    def _report_tool_running(
+        self,
+        tool_name: str,
+        started_at: float,
+        stop_event: threading.Event,
     ) -> None:
-        loop = asyncio.get_running_loop()
-        while True:
-            await asyncio.sleep(TOOL_HEARTBEAT_INTERVAL_SECONDS)
-            elapsed = max(1, int(loop.time() - started_at))
+        while not stop_event.wait(TOOL_HEARTBEAT_INTERVAL_SECONDS):
+            elapsed = max(1, int(time.monotonic() - started_at))
             self._controller._record_event(
                 "tool_running",
                 f"Tool still running: {tool_name} ({elapsed}s)",
             )
 
     async def _stop_tool_heartbeat(self, run_id: UUID) -> None:
-        task = self._tool_heartbeat_tasks.pop(run_id, None)
-        if task is not None:
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+        with self._tool_heartbeat_lock:
+            worker = self._tool_heartbeat_workers.pop(run_id, None)
+        if worker is not None:
+            stop_event, thread = worker
+            stop_event.set()
+            if thread is not threading.current_thread():
+                thread.join(timeout=1)
 
     async def aclose(self) -> None:
-        tasks = list(self._tool_heartbeat_tasks.values())
-        self._tool_heartbeat_tasks.clear()
-        for task in tasks:
-            task.cancel()
-        if tasks:
-            await asyncio.gather(*tasks, return_exceptions=True)
+        with self._tool_heartbeat_lock:
+            workers = list(self._tool_heartbeat_workers.values())
+            self._tool_heartbeat_workers.clear()
+        for stop_event, _ in workers:
+            stop_event.set()
+        for _, thread in workers:
+            if thread is not threading.current_thread():
+                thread.join(timeout=1)
 
     async def on_llm_start(
         self,
@@ -157,10 +168,16 @@ class AgentProgressHandler(AsyncCallbackHandler):
         await self._stop_tool_heartbeat(run_id)
         self._tool_names[run_id] = tool_name
         self._controller._record_event("tool_started", f"Tool started: {tool_name}")
-        loop = asyncio.get_running_loop()
-        self._tool_heartbeat_tasks[run_id] = asyncio.create_task(
-            self._report_tool_running(tool_name, loop.time())
+        stop_event = threading.Event()
+        thread = threading.Thread(
+            target=self._report_tool_running,
+            args=(tool_name, time.monotonic(), stop_event),
+            name=f"ultron-tool-heartbeat-{tool_name}",
+            daemon=True,
         )
+        with self._tool_heartbeat_lock:
+            self._tool_heartbeat_workers[run_id] = (stop_event, thread)
+            thread.start()
 
     async def on_tool_end(
         self,

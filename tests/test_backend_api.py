@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from langchain_core.callbacks.manager import CallbackManager
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -114,6 +115,42 @@ def test_agent_tool_progress_emits_and_stops_heartbeats(monkeypatch):
             await handler.aclose()
 
     asyncio.run(exercise())
+
+
+def test_sync_tool_callback_does_not_wait_for_heartbeat(monkeypatch):
+    monkeypatch.setattr(controller_module, "TOOL_HEARTBEAT_INTERVAL_SECONDS", 0.001)
+    controller = controller_module.AgentController()
+    controller._begin("prompt", {})
+    handler = controller_module.AgentProgressHandler(controller)
+    callback_manager = CallbackManager(handlers=[handler])
+    run_id = uuid4()
+    callback_done = threading.Event()
+    callback_errors = []
+    tool_run_managers = []
+
+    def start_tool():
+        try:
+            tool_run_managers.append(
+                callback_manager.on_tool_start(
+                    {"name": "list_jobs_from_db"}, "", run_id=run_id
+                )
+            )
+        except Exception as exc:
+            callback_errors.append(exc)
+        finally:
+            callback_done.set()
+
+    callback_thread = threading.Thread(target=start_tool, daemon=True)
+    callback_thread.start()
+    assert callback_done.wait(timeout=1)
+    assert callback_errors == []
+    assert any(
+        event["type"] == "tool_started"
+        for event in controller._events
+    )
+
+    tool_run_managers[0].on_tool_end("result")
+    assert handler._tool_heartbeat_workers == {}
 
 
 def test_agent_autostart_is_off_by_default(monkeypatch):
