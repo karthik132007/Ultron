@@ -5,10 +5,25 @@ from langchain.tools import tool
 
 from ultron.agent.application_queue import ApplicationQueue
 from ultron.agent.grounding import GroundingGuard, find_unsupported_claims
-from ultron.core_engine.facts_engine import get_candidate_facts
+from ultron.core_engine.facts_engine import get_candidate_facts, get_resume_files
 from ultron.core_engine.resume_engine import build_resume
 
 application_queue = ApplicationQueue()
+
+
+@tool("get_candidate_facts", description="Get the candidate profile, latest resume, skills, projects, and persistent user notes")
+def candidate_facts() -> dict:
+    """Return candidate profile metadata, resume files, and user notes."""
+    return get_candidate_facts()
+
+
+@tool(
+    "get_resume",
+    description="Read available resume files; PDF text is extracted when possible and paths are returned for verified uploads",
+)
+def resume_files() -> list[dict[str, str | None]]:
+    """Return resume text and metadata for files in the original and resume directories."""
+    return get_resume_files()
 
 
 def build_loop_tools(
@@ -17,25 +32,31 @@ def build_loop_tools(
 ) -> list:
     write_queue = queue or application_queue
 
-    @tool("get_candidate_facts", description="Get the latest resume, skills, projects, and persistent user notes")
-    def candidate_facts() -> dict:
-        """Return the latest resume metadata, candidate facts, and user notes."""
-        return get_candidate_facts()
-
     @tool("build_tailored_resume", description="Save and compile truthful tailored LaTeX; check status and pdf_path before uploading")
     def tailored_resume(latex_source: str, output_name: str, output_dir: str | None = None) -> dict:
         """Save the supplied LaTeX source and compile it to PDF when a compiler is available."""
         facts = get_candidate_facts()
         resume = facts.get("resume")
-        resume_text = resume.get("content") if isinstance(resume, dict) else None
-        if not isinstance(resume_text, str) or not resume_text.strip():
+        resume_texts = [
+            item["content"]
+            for item in facts.get("resumes", [])
+            if isinstance(item, dict)
+            and isinstance(item.get("content"), str)
+            and item["content"].strip()
+        ]
+        if not resume_texts and isinstance(resume, dict):
+            content = resume.get("content")
+            if isinstance(content, str) and content.strip():
+                resume_texts = [content]
+        if not resume_texts:
             return {
                 "status": "insufficient_facts",
-                "message": "Resume tailoring requires readable resume text; no text resume is available.",
+                "message": "Resume tailoring requires readable resume text; no readable resume file is available.",
                 "pdf_path": None,
             }
         corpus = "\n".join((
-            resume_text,
+            *resume_texts,
+            json.dumps(facts.get("about"), ensure_ascii=False, default=str),
             json.dumps(facts.get("skills"), ensure_ascii=False, default=str),
             json.dumps(facts.get("projects"), ensure_ascii=False, default=str),
         ))
@@ -135,7 +156,14 @@ def build_loop_tools(
         """Return the number of queued database writes."""
         return {"pending": write_queue.pending_count}
 
-    return [candidate_facts, tailored_resume, queue_application_record, queue_job_status_update, get_queue_status]
+    return [
+        candidate_facts,
+        resume_files,
+        tailored_resume,
+        queue_application_record,
+        queue_job_status_update,
+        get_queue_status,
+    ]
 
 
 loop_tools = build_loop_tools()

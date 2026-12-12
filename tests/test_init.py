@@ -1,6 +1,6 @@
 import json
 
-import scripts.init as init
+from scripts import init
 
 
 def test_init_creates_new_fact_files_without_overwriting_existing_data(tmp_path, monkeypatch):
@@ -11,12 +11,14 @@ def test_init_creates_new_fact_files_without_overwriting_existing_data(tmp_path,
     monkeypatch.setattr(init, "FACTS_FILES", {
         skills_path: [],
         facts_dir / "projects.json": [],
+        facts_dir / "about.json": {"full_name": ""},
     })
 
     init.create_facts_files()
 
     assert json.loads(skills_path.read_text(encoding="utf-8")) == ["Python"]
     assert json.loads((facts_dir / "projects.json").read_text(encoding="utf-8")) == []
+    assert json.loads((facts_dir / "about.json").read_text(encoding="utf-8")) == {"full_name": ""}
 
 
 def test_init_merges_missing_preferences_without_replacing_user_values(tmp_path, monkeypatch):

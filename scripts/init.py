@@ -43,9 +43,11 @@ DIRECTORIES = [
 
 FACTS_DIR = ULTRON_HOME / "facts"
 DEFAULT_SKILLS_PATH = PROJECT_ROOT / "src" / "ultron" / "core_engine" / "facts_engine" / "skills.json"
+DEFAULT_ABOUT_PATH = PROJECT_ROOT / "src" / "ultron" / "core_engine" / "facts_engine" / "about.json"
 FACTS_FILES = {
     FACTS_DIR / "skills.json": json.loads(DEFAULT_SKILLS_PATH.read_text(encoding="utf-8")),
     FACTS_DIR / "projects.json": [],
+    FACTS_DIR / "about.json": json.loads(DEFAULT_ABOUT_PATH.read_text(encoding="utf-8")),
 }
 
 TECTONIC_RELEASES_URL = "https://github.com/tectonic-typesetting/tectonic"

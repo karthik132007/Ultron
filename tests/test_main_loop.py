@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 from langchain_core.callbacks import AsyncCallbackHandler
+from pypdf import PdfWriter
+from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -18,7 +20,11 @@ from ultron.agent.prompts import (
     get_system_prompt,
 )
 from ultron.backend.models import Job
-from ultron.core_engine.facts_engine.main import get_candidate_facts, get_latest_resume
+from ultron.core_engine.facts_engine.main import (
+    get_candidate_facts,
+    get_latest_resume,
+    get_resume_files,
+)
 from ultron.core_engine.resume_engine import build_resume, find_latex_compiler
 from ultron.db import connection, create, delete, read, update
 
@@ -190,6 +196,8 @@ def test_facts_engine_selects_latest_resume_and_handles_missing_files(tmp_path):
     os.utime(latest, (200, 200))
     facts_dir = tmp_path / "facts"
     facts_dir.mkdir()
+    about = {"full_name": "Ada Candidate", "school": "Example University"}
+    (facts_dir / "about.json").write_text(json.dumps(about), encoding="utf-8")
     (facts_dir / "skills.json").write_text(json.dumps(["Python", "SQL"]), encoding="utf-8")
     projects = [{"name": "Ultron", "description": "Job search assistant"}]
     (facts_dir / "projects.json").write_text(json.dumps(projects), encoding="utf-8")
@@ -198,7 +206,14 @@ def test_facts_engine_selects_latest_resume_and_handles_missing_files(tmp_path):
 
     facts = get_candidate_facts(tmp_path)
 
-    assert facts["resume"] == {"path": str(latest), "type": "tex", "content": "Latest resume"}
+    assert facts["resume"] == {
+        "path": str(latest),
+        "file_name": "latest.tex",
+        "type": "tex",
+        "content": "Latest resume",
+    }
+    assert facts["about"] == about
+    assert facts["resumes"][0]["file_name"] == "latest.tex"
     assert facts["skills"] == ["Python", "SQL"]
     assert facts["projects"] == projects
     assert facts["user_notes"] == ["Keep resumes to one page."]
@@ -207,6 +222,8 @@ def test_facts_engine_selects_latest_resume_and_handles_missing_files(tmp_path):
     assert get_latest_resume(tmp_path / "missing") is None
     assert get_candidate_facts(tmp_path / "missing") == {
         "resume": None,
+        "resumes": [],
+        "about": {},
         "skills": None,
         "projects": None,
         "user_notes": [],
@@ -221,9 +238,42 @@ def test_facts_engine_reads_uploaded_original_resume(tmp_path):
 
     assert get_latest_resume(tmp_path / "data" / "resumes") == {
         "path": str(original),
+        "file_name": "resume.txt",
         "type": "txt",
         "content": "Candidate resume text",
     }
+
+
+def test_facts_engine_extracts_pdf_text_and_reads_latex_sources(tmp_path):
+    original_dir = tmp_path / "data" / "resumes" / "original"
+    original_dir.mkdir(parents=True)
+    latex = original_dir / "resume.tex"
+    latex.write_text(r"\textbf{Candidate LaTeX Resume}", encoding="utf-8")
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=200, height=100)
+    font = DictionaryObject({
+        NameObject("/Type"): NameObject("/Font"),
+        NameObject("/Subtype"): NameObject("/Type1"),
+        NameObject("/BaseFont"): NameObject("/Helvetica"),
+    })
+    font_ref = writer._add_object(font)
+    page[NameObject("/Resources")] = DictionaryObject({
+        NameObject("/Font"): DictionaryObject({NameObject("/F1"): font_ref}),
+    })
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F1 12 Tf 10 50 Td (Candidate PDF Resume) Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    with (original_dir / "resume.pdf").open("wb") as pdf_file:
+        writer.write(pdf_file)
+
+    resumes = {
+        resume["type"]: resume
+        for resume in get_resume_files(tmp_path / "data" / "resumes")
+    }
+
+    assert resumes["pdf"]["content"] == "Candidate PDF Resume"
+    assert resumes["tex"]["content"] == r"\textbf{Candidate LaTeX Resume}"
 
 
 def test_facts_engine_uses_bundled_skills_when_local_file_is_missing(tmp_path, monkeypatch):
@@ -256,7 +306,8 @@ def test_loop_system_prompt_includes_persistent_user_notes():
     assert "POST /resumes/upload" in prompt
     assert "~/.ultron/facts/skills.json" in prompt
     assert "seeded from the bundled skills.json on initialization" in prompt
-    assert "PDF resumes provide file metadata and a path, but no extracted text" in prompt
+    assert "PDF text is extracted when available" in prompt
+    assert "use get_resume to inspect all available resume sources" in prompt
 
 
 def test_main_system_prompt_matches_available_tools_and_limits():

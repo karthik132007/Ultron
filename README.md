@@ -28,6 +28,12 @@ Main endpoint groups:
 - `POST /resumes/upload` — upload a PDF, Markdown, text, or LaTeX resume;
   files are stored in `~/.ultron/data/resumes/original/` and are available to
   the facts engine.
+- Candidate details are stored in `~/.ultron/facts/about.json` (created from
+  the blank template during initialization). Keep a PDF and matching `.tex`
+  source in `~/.ultron/data/resumes/original/`: Ultron extracts readable PDF
+  text when possible and reads LaTeX source directly. The PDF path is available
+  for browser uploads; the dashboard's **About** and **Resume Upload** tabs
+  edit the profile and upload either format.
 
 Long-running agent tasks summarize older conversation history in a separate
 model call at approximately 700,000 tokens, then retain a recent window of

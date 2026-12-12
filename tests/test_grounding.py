@@ -6,8 +6,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from ultron.agent.application_queue import ApplicationQueue
 from ultron.agent import helpers, main_loop
+from ultron.agent.application_queue import ApplicationQueue
 from ultron.agent.grounding import GroundingGuard, find_unsupported_claims
 from ultron.agent.prompts import get_loop_system_prompt, get_system_prompt
 from ultron.agent.tools import browser_tools, loop_tools
@@ -314,6 +314,21 @@ def test_resume_tool_refuses_pdf_only_and_unsupported_claims(monkeypatch):
     assert "2024" in result["unsupported_claims"]
 
 
+def test_get_resume_tool_returns_resume_inventory(monkeypatch):
+    resumes = [
+        {
+            "path": "/home/user/.ultron/data/resumes/original/resume.tex",
+            "file_name": "resume.tex",
+            "type": "tex",
+            "content": "Candidate resume source",
+        }
+    ]
+    monkeypatch.setattr(loop_tools, "get_resume_files", lambda: resumes)
+    tool = get_tool(loop_tools.build_loop_tools(ApplicationQueue()), "get_resume")
+
+    assert tool.invoke({}) == resumes
+
+
 def test_loop_prompt_calls_missing_candidate_facts_unknown():
     prompt = get_loop_system_prompt({
         "resume": None,
@@ -324,6 +339,7 @@ def test_loop_prompt_calls_missing_candidate_facts_unknown():
 
     assert "Treat each unavailable item as unknown" in prompt
     assert "readable resume text" in prompt
+    assert "candidate profile details in facts/about.json" in prompt
     assert "nothing was queued or performed" in prompt
 
 

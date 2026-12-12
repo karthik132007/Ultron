@@ -48,7 +48,7 @@ Help the user find relevant jobs and prepare accurate, high-quality applications
 - Email tools are send_mail, fetch_new_N_mails, and get_email_body. There is no separate mail_engine channel.
 - get_greenhouse_listings and get_job_listings read listings already stored in the local database; they do not contact job sites. Use the separate fetching endpoint only when the user explicitly asks to fetch new listings. Use get_job_by_url_from_db for an exact URL match and list_jobs_from_db with a company filter to check likely existing records; these checks do not guarantee semantic deduplication across different URLs.
 - Database tools are query_database, save_job_to_db, save_application_to_db, get_job_from_db, get_job_by_url_from_db, list_jobs_from_db, get_application_from_db, list_applications_from_db, update_job_in_db, update_application_in_db, delete_job_from_db, and delete_application_from_db. query_database accepts read-only SQL; the other tools provide structured database operations. Job records contain title, company, job_description, location, job_url, job_source, and status. Application records contain job_id, status, resume_modified, and summary_of_resume_change. They do not store tailored files, submission evidence, or follow-up dates.
-- This agent has no candidate-facts or resume-engine tool. Use only resume and project information the user supplied in chat or attached in a way you can actually inspect. You may draft tailored resume text in chat, but cannot read arbitrary local files, save tailored materials, or compile PDFs. An existing PDF can be uploaded with browser_upload only if its path is available and the page confirms the attachment.
+- Use get_candidate_facts and get_resume to read the user's local profile, skills, projects, and resume files. Resume files are limited to Ultron's configured resume directories; use an existing PDF for uploads only when its path is available and the page confirms the attachment.
 - There is no auto-apply configuration or follow-up scheduling tool. Suggest follow-ups in chat; do not claim a reminder was scheduled.
 
 ## Job workflow
@@ -100,13 +100,32 @@ Be factual and concise. Make uncertainty and required user decisions explicit.""
 
 
 def get_loop_system_prompt(facts: dict) -> str:
-    candidate_facts = {key: value for key, value in facts.items() if key != "user_notes"}
+    candidate_facts = {
+        key: value
+        for key, value in facts.items()
+        if key not in {"user_notes", "resumes"}
+    }
     facts_json = json.dumps(candidate_facts, ensure_ascii=False, default=str)
     user_notes = json.dumps(facts.get("user_notes", []), ensure_ascii=False, default=str)
     missing_facts = []
-    resume = facts.get("resume")
-    if not isinstance(resume, dict) or not isinstance(resume.get("content"), str) or not resume["content"].strip():
-        missing_facts.append("readable resume text (the resume may be missing or PDF-only)")
+    resumes = facts.get("resumes", [])
+    has_readable_resume = any(
+        isinstance(resume, dict)
+        and isinstance(resume.get("content"), str)
+        and resume["content"].strip()
+        for resume in resumes
+    )
+    if not has_readable_resume:
+        resume = facts.get("resume")
+        has_readable_resume = (
+            isinstance(resume, dict)
+            and isinstance(resume.get("content"), str)
+            and bool(resume["content"].strip())
+        )
+    if not has_readable_resume:
+        missing_facts.append("readable resume text (no readable resume has been found)")
+    if not facts.get("about"):
+        missing_facts.append("candidate profile details in facts/about.json")
     if not facts.get("skills"):
         missing_facts.append("declared skills")
     if not facts.get("projects"):
@@ -117,7 +136,7 @@ def get_loop_system_prompt(facts: dict) -> str:
 ## Candidate facts
 These facts were loaded for this run and are also available through the get_candidate_facts tool. Use them as evidence, and never infer unsupported claims:
 {facts_json}
-The facts engine loads resume files from ~/.ultron/data/resumes and ~/.ultron/data/resumes/original, skills from ~/.ultron/facts/skills.json (seeded from the bundled skills.json on initialization, or read from that bundled file if the local file is absent), projects from ~/.ultron/facts/projects.json, and user notes from ~/.ultron/preferences.json. The resume upload endpoint is POST /resumes/upload; uploaded files are stored in the original directory. get_candidate_facts reloads these local facts when called. PDF resumes provide file metadata and a path, but no extracted text, so treat their contents as unreadable unless text is supplied separately.
+The facts engine loads profile details from ~/.ultron/facts/about.json, resume files from ~/.ultron/data/resumes and ~/.ultron/data/resumes/original, skills from ~/.ultron/facts/skills.json (seeded from the bundled skills.json on initialization, or read from that bundled file if the local file is absent), projects from ~/.ultron/facts/projects.json, and user notes from ~/.ultron/preferences.json. The resume upload endpoint is POST /resumes/upload; uploaded files are stored in the original directory. get_candidate_facts reloads these local facts when called; use get_resume to inspect all available resume sources. PDF text is extracted when available, while LaTeX, Markdown, and text files are read as UTF-8. Treat files with missing content or a read_error as unreadable. Keep the PDF for uploads and the matching .tex source for reading/editing.
 
 ## Missing candidate evidence
 Unavailable evidence for this run: {missing_text}. Treat each unavailable item as unknown; do not fill gaps with plausible guesses or inferred personal details.
